@@ -12,7 +12,7 @@ Gra jest do użytku prywatnego, niekomercyjnego (wymaga tego licencja modelu F34
 - Wysokości terenu: Terrain Tiles (Mapzen / AWS Open Data)
 
 ## Tekstury i niebo
-- Poly Haven, CC0, https://polyhaven.com
+- Poly Haven, CC0, https://polyhaven.com (śnieg, asfalt, tynk, deski, dżins, skóra, kora, gałązki jodły)
 
 ## Biblioteki
 - three.js, MIT
