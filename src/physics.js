@@ -31,7 +31,7 @@ class Car {
   get rpm() { return this.we * 9.5493; }
   get speed() { return Math.hypot(this.vx, this.vz); }
   local() { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return { u: this.vx * c - this.vz * s, w: this.vx * s + this.vz * c }; }
-  shift(d) { const g = clamp(this.gear + d, -1, 6); if (g !== this.gear && this.shiftT <= 0) { this.gear = g; this.shiftT = .16; this.shifted = 1; } }
+  shift(d) { const g = clamp(this.gear + d, -1, 6); if (g < 0 && this.vx * Math.cos(this.yaw) - this.vz * Math.sin(this.yaw) > 3) return; if (g !== this.gear && this.shiftT <= 0) { this.gear = g; this.shiftT = .16; this.shifted = 1; } }
   place(x, z, yaw) { this.x = x; this.z = z; this.yaw = yaw; this.vx = this.vz = this.r = 0; this.w.fill(0); this.gear = 1; this.y = World.ground(x, z); this.vy = this.vp = this.vr = this.pitch = this.roll = 0; this.wyS = null; this.we = 90; this.dead = this.wreck; }
 
   update(dt, inp, env) {
