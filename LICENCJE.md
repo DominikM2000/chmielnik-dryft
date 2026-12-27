@@ -1,0 +1,21 @@
+# Licencje i autorzy
+
+Gra jest do użytku prywatnego, niekomercyjnego (wymaga tego licencja modelu F34).
+
+## Modele aut (zmienione: zmniejszone, przemalowane, z własnymi zegarami i kierownicą)
+- BMW E36: Martin Trafas, CC BY 4.0, https://sketchfab.com/3d-models/762b90efd3dc413cb61c3e3c8097b8ac
+- BMW E46: Márcio Meireles, CC BY 4.0, https://sketchfab.com/3d-models/f1b00ff37d504629b10031da32bc7497
+- BMW F34: Ddiaz Design, CC BY-NC-SA 4.0, https://sketchfab.com/3d-models/e4f91073e4374de5a3ff0858f25400d2
+
+## Mapa
+- Drogi, budynki, lasy: © autorzy OpenStreetMap, licencja ODbL, https://www.openstreetmap.org/copyright
+- Wysokości terenu: Terrain Tiles (Mapzen / AWS Open Data)
+
+## Tekstury i niebo
+- Poly Haven, CC0, https://polyhaven.com
+
+## Biblioteki
+- three.js, MIT
+- PeerJS, MIT
+
+BMW jest znakiem towarowym BMW AG. Gra nie jest z nią powiązana.
