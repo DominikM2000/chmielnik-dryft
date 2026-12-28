@@ -3,8 +3,8 @@ const Gps = {
   to: null, path: null, len: 0, ask: null, t: 0,
   init() { // graf dróg: wspólne węzły + doszycie końców, które kończą się przy innej drodze
     const ids = new Map(), X = this.X = [], Z = this.Z = [], E = this.E = [], S = this.S = []; const nd = (x, z) => { const k = Math.round(x * 2) + '_' + Math.round(z * 2); let i = ids.get(k); if (i === undefined) { ids.set(k, i = X.length); X.push(x); Z.push(z); E.push([]); } return i; };
-    const link = (a, b) => { if (a === b) return; const l = Math.hypot(X[a] - X[b], Z[a] - Z[b]); E[a].push([b, l]); E[b].push([a, l]); }, ends = [];
-    CHMIELNIK.roads.forEach(r => { let p = -1; for (let i = 0; i < r.p.length; i += 2) { const n = nd(r.p[i] / 10, r.p[i + 1] / 10); if (p >= 0 && p !== n) { link(p, n); S.push([p, n]); } if (i === 0 || i === r.p.length - 2) ends.push(n); p = n; } });
+    const link = (a, b, k = 1) => { if (a === b) return; const l = Math.hypot(X[a] - X[b], Z[a] - Z[b]) * k; E[a].push([b, l]); E[b].push([a, l]); }, ends = [];
+    CHMIELNIK.roads.forEach(r => { let p = -1; for (let i = 0; i < r.p.length; i += 2) { const n = nd(r.p[i] / 10, r.p[i + 1] / 10); if (p >= 0 && p !== n) { link(p, n, r.c === 3 ? 2.5 : 1); S.push([p, n]); } if (i === 0 || i === r.p.length - 2) ends.push(n); p = n; } });
     for (const n of ends) if (E[n].length === 1) { let b = null, bd = 12; for (const s of S) { const dx = X[s[0]] - X[n]; if (dx > 30 || dx < -30 || s[0] === n || s[1] === n) continue; const q = this.proj(s, X[n], Z[n]); if (q.d < bd) { bd = q.d; b = [s, q]; } } if (b) link(n, b[1].k < .5 ? b[0][0] : b[0][1]); }
   },
   proj([a, b], x, z) { const X = this.X, Z = this.Z, dx = X[b] - X[a], dz = Z[b] - Z[a], l2 = dx * dx + dz * dz || 1, k = clamp(((x - X[a]) * dx + (z - Z[a]) * dz) / l2, 0, 1), px = X[a] + dx * k, pz = Z[a] + dz * k; return { d: Math.hypot(px - x, pz - z), k, px, pz, l: Math.sqrt(l2) }; },
