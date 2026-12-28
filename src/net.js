@@ -1,16 +1,24 @@
 // SIEĆ: wspólny serwer dla wszystkich z linku. Gra łączy się z publicznymi serwerami wiadomości (MQTT przez WebSocket),
 // więc nie ma założyciela, którego wyjście kończy grę, i działa też przez internet komórkowy.
+// DZIENNIK POŁĄCZENIA: ostatnie 200 zdarzeń, tylko w pamięci tej karty, nigdzie nie wysyłany. Podgląd: NetLog.text() w konsoli,
+// a z dopiskiem ?netlog w adresie wypisuje się na bieżąco
+const NetLog = {
+  L: [], t0: 0, live: /[?&]netlog\b/.test(location.search),
+  start() { this.t0 = performance.now(); },
+  add(ev, x = '') { const e = [Math.round(performance.now() - this.t0), ev, String(x)]; this.L.push(e); if (this.L.length > 200) this.L.shift(); if (this.live) console.info('[net]', ...e); },
+  text() { return this.L.map(e => e[0] + ' ms  ' + e[1] + ' ' + e[2]).join('\n'); }
+};
 const Mq = {
   te: new TextEncoder(), td: new TextDecoder(),
   str(s) { const b = this.te.encode(s); return [b.length >> 8, b.length & 255, ...b]; },
   pack(h, b) { const l = []; let n = b.length; do { const q = n % 128; n = n / 128 | 0; l.push(n ? q | 128 : q); } while (n); return new Uint8Array([h, ...l, ...b]); },
   // jedno połączenie; samo wraca po zerwaniu
   open(url, o) {
-    const m = { ok: false, want: true, wait: 400, w: null, last: 0 }; const go = () => {
+    const host = new URL(url).host, m = { ok: false, want: true, wait: 400, w: null, last: 0 }; const go = () => {
       if (!m.want) return; clearTimeout(m.t); let w; try { w = m.w = new WebSocket(url, 'mqtt'); } catch { m.t = setTimeout(go, 5000); return; } w.binaryType = 'arraybuffer'; let buf = new Uint8Array(0); const dead = setTimeout(() => { if (!m.ok) w.close(); }, 9000);
-      w.onopen = () => { const id = this.str('cd' + Math.random().toString(36).slice(2, 14)); w.send(this.pack(16, [...this.str('MQTT'), 4, 6, 0, 60, ...id, ...this.str(o.topic), ...this.str(o.will)])); };
-      w.onmessage = e => { m.last = performance.now(); const a = new Uint8Array(e.data), b = new Uint8Array(buf.length + a.length); b.set(buf); b.set(a, buf.length); let i = 0; while (i + 2 <= b.length) { let j = i + 1, n = 0, k = 1, q; do { if (j >= b.length) { n = -1; break; } q = b[j++]; n += (q & 127) * k; k *= 128; } while (q & 128); if (n < 0 || j + n > b.length) break; const h = b[i] >> 4; if (h === 2) { if (b[j + 1]) w.close(); else w.send(this.pack(130, [0, 1, ...this.str(o.topic), 0, ...this.str(o.top), 0])); } else if (h === 9) { m.ok = true; m.wait = 400; o.up(m); } else if (h === 3 && n < 6000) { const L = b[j] * 256 + b[j + 1]; { const x = this.td.decode(b.subarray(j + 2 + L, j + n)); if (this.td.decode(b.subarray(j + 2, j + 2 + L)) === o.top) Top.got(x); else o.msg(x); } } i = j + n; } buf = b.slice(i); };
-      w.onclose = () => { clearTimeout(dead); if (m.w !== w) return; m.ok = false; if (m.want) { m.t = setTimeout(go, m.wait); m.wait = Math.min(m.wait * 2, 8000); } }; w.onerror = () => { }; };
+      w.onopen = () => { NetLog.add('open', host); const id = this.str('cd' + Math.random().toString(36).slice(2, 14)); w.send(this.pack(16, [...this.str('MQTT'), 4, 6, 0, 60, ...id, ...this.str(o.topic), ...this.str(o.will)])); };
+      w.onmessage = e => { m.last = performance.now(); const a = new Uint8Array(e.data), b = new Uint8Array(buf.length + a.length); b.set(buf); b.set(a, buf.length); let i = 0; while (i + 2 <= b.length) { let j = i + 1, n = 0, k = 1, q; do { if (j >= b.length) { n = -1; break; } q = b[j++]; n += (q & 127) * k; k *= 128; } while (q & 128); if (n < 0 || j + n > b.length) break; const h = b[i] >> 4; if (h === 2) { if (b[j + 1]) w.close(); else w.send(this.pack(130, [0, 1, ...this.str(o.topic), 0, ...this.str(o.top), 0])); } else if (h === 9) { m.ok = true; m.wait = 400; NetLog.add('up', host); o.up(m); } else if (h === 3 && n < 6000) { const L = b[j] * 256 + b[j + 1]; { const x = this.td.decode(b.subarray(j + 2 + L, j + n)); if (this.td.decode(b.subarray(j + 2, j + 2 + L)) === o.top) Top.got(x); else o.msg(x); } } i = j + n; } buf = b.slice(i); };
+      w.onclose = e => { clearTimeout(dead); if (m.w !== w) return; NetLog.add('close', host + ' ' + e.code); m.ok = false; if (m.want) { m.t = setTimeout(go, m.wait); m.wait = Math.min(m.wait * 2, 8000); } }; w.onerror = () => { }; };
     m.pub = s => { if (m.ok && m.w.readyState === 1 && m.w.bufferedAmount < 60000) m.w.send(this.pack(48, [...this.str(o.topic), ...this.te.encode(s)])); };
     // wiadomość, którą serwer pamięta i daje każdemu nowemu
     m.keep = s => { if (m.ok && m.w.readyState === 1) m.w.send(this.pack(49, [...this.str(o.top), ...this.te.encode(s)])); };
@@ -56,7 +64,7 @@ const Net = {
   async lobby() { for (let i = 1; i < 9; i++) { await this.join(this.PUB + (i > 1 ? '-' + i : '')); await new Promise(r => setTimeout(r, 900)); if (this.peers.size < this.MAX) break; this.close(); } return this.code; },
   create() { return this.join(this.mk()); },
   join(code) {
-    this.close(); this.id = Array.from(crypto.getRandomValues(new Uint8Array(8)), v => 'abcdefghijklmnopqrstuvwxyz234567'[v & 31]).join(''); this.t0 = performance.now(); const topic = this.PRE + code, will = JSON.stringify({ t: 'bye', from: this.id, w: 1 });
+    this.close(); NetLog.start(); NetLog.add('join'); this.id = Array.from(crypto.getRandomValues(new Uint8Array(8)), v => 'abcdefghijklmnopqrstuvwxyz234567'[v & 31]).join(''); this.t0 = performance.now(); const topic = this.PRE + code, will = JSON.stringify({ t: 'bye', from: this.id, w: 1 });
     return new Promise((ok, no) => { const t = setTimeout(() => { this.close(); no(Error('Serwer gry nie odpowiada. Sprawdź internet i spróbuj jeszcze raz.')); }, 14000);
       this.srv = this.URL.map(u => Mq.open(u, { topic, will, top: Top.TOPIC, msg: s => this.got(s), up: () => { if (!this.live) { clearTimeout(t); this.live = true; this.code = code; ok(code); } else this.hello(); Top.later(4000); } })); });
   },
@@ -68,11 +76,11 @@ const Net = {
   got(s) {
     let d; try { d = JSON.parse(s); } catch { return; } if (!this.live || !d || typeof d !== 'object' || typeof d.from !== 'string' || !/^[a-z2-7]{8}$/.test(d.from) || d.from === this.id) return; const now = performance.now(); let p = this.peers.get(d.from);
     if (d.t === 'bye') { if (p && (!d.w || now - p.seen > 1200)) { this.peers.delete(d.from); this.on.bye(d); } return; }
-    if (!p) { if (this.peers.size > 40) return; this.peers.set(d.from, p = { seen: now, born: now, q: 60 }); } p.q = Math.min(60, p.q + (now - p.seen) * .045); if (p.q < 1) return; p.q--; p.seen = now; if (d.t === 'cfg' && Number.isFinite(d.a)) p.born = Math.min(now, now - d.a * 1000);
+    if (!p) { if (this.peers.size > 40) return; this.peers.set(d.from, p = { seen: now, born: now, q: 60 }); NetLog.add('peer', d.from + ' ' + d.t); } p.q = Math.min(60, p.q + (now - p.seen) * .045); if (p.q < 1) return; p.q--; p.seen = now; if (d.t === 'cfg' && Number.isFinite(d.a)) p.born = Math.min(now, now - d.a * 1000);
     if (d.sv > 0 && d.sv < 4) p.sv = d.sv | 0; if (d.n) { const k = d.from + d.n; if (this.seen.has(k)) return; this.seen.add(k); if (this.seen.size > 1500) this.seen.delete(this.seen.values().next().value); } const f = this.on[d.t]; if (f) f(d);
   },
   // co sekundę: kto zamilkł, ten wypada
-  sweep() { const now = performance.now(); for (const [id, p] of this.peers) if (now - p.seen > 9000) { this.peers.delete(id); this.on.bye({ from: id }); } },
+  sweep() { const now = performance.now(); for (const [id, p] of this.peers) if (now - p.seen > 9000) { this.peers.delete(id); NetLog.add('silent', id); this.on.bye({ from: id }); } },
   close() { if (this.live) this.send({ t: 'bye' }); const s = this.srv; this.srv = []; setTimeout(() => s.forEach(m => m.close()), 60); s.forEach(m => m.want = false); this.live = false; this.peers.clear(); this.code = ''; }
 };
 setInterval(() => { for (const m of Net.srv) m.ping(); }, 25000); setInterval(() => { if (!Net.live) return; if (Net.mask && Net.mask !== Net.sm) { Net.sm = Net.mask; Net.send({ t: 'sv' }); } if (!document.hidden) Net.sweep(); }, 1000);
