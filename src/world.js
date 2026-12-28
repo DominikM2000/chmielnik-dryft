@@ -74,14 +74,15 @@ const World = {
 
   mat(tex) {
     const mat = this.groundMat = new T.MeshStandardMaterial({ map: tex.snowD, normalMap: tex.snowN, roughness: 1 });
-    mat.userData.u = { tAs: { value: tex.asD }, tAsN: { value: tex.asN }, tSn: { value: tex.snowD }, tSnN: { value: tex.snowN }, tLamp: { value: this.lampMap() }, tPh: { value: tex.photo }, uFar: { value: this.treeR - 30 }, tNz: { value: Gfx.nz() }, uLamp: { value: 1 }, uCond: { value: 0 } };
+    mat.userData.u = { tAs: { value: tex.asD }, tAsN: { value: tex.asN }, tSn: { value: tex.snowD }, tSnN: { value: tex.snowN }, tLamp: { value: this.lampMap() }, tPh: { value: tex.photo }, uFar: { value: this.treeR - 30 }, tNz: { value: Gfx.nz() }, ...(TOUCH ? { tFb: { value: Gfx.nzF() } } : {}), uLamp: { value: 1 }, uCond: { value: 0 } };
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, mat.userData.u);
       s.vertexShader = 'attribute vec3 aInfo;attribute float aP;varying float vP;varying vec3 vI;varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvI=aInfo;vP=aP;vWP=position;');
       s.fragmentShader = `varying float vP;varying vec3 vI;varying vec3 vWP;uniform sampler2D tAs,tAsN,tSn,tSnN,tLamp;uniform sampler2D tPh;uniform highp sampler2D tNz;uniform float uFar;uniform float uLamp,uCond;
 float gAs,gPk,gD;
 float vn(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return textureLod(tNz,(mod(i,251.)+f+.5)/251.,0.).r;}
-float fb(vec2 p){return vn(p)*.5+vn(p*2.1+7.)*.3+vn(p*4.3+3.)*.2;}
+float fv(vec2 p){return vn(p)*.5+vn(p*2.1+7.)*.3+vn(p*4.3+3.)*.2;}
+${TOUCH ? 'uniform sampler2D tFb;float gL;float fb(vec2 p,float k){return textureLod(tFb,p/32.,gL+k).r;}' : 'float fb(vec2 p,float k){return fv(p);}'}
 ` + s.fragmentShader
         .replace('#include <map_fragment>', `
 vec2 w=vWP.xz;gD=vI.y;
@@ -89,11 +90,11 @@ vec2 w=vWP.xz;gD=vI.y;
 if(vI.z<0.&&distance(cameraPosition.xz,w)<uFar)discard;
 #endif
 float l=abs(vI.x);vec2 gx=dFdx(w),gy=dFdy(w);float ft=length(vec2(dFdx(vI.x),dFdy(vI.x)))/max(length(vec2(length(gx),length(gy))),1e-5);
-float n1=fb(w*.13),n2=fb(w*1.7),n3=.5,rd=0.,rut=0.;gAs=0.;
+${TOUCH ? 'gL=.25*log2(max(dot(gx,gx)*dot(gy,gy),1e-20))+4.;' : ''}float n1=fb(w*.13,-2.94),n2=fb(w*1.7,.77),n3=.5,rd=0.,rut=0.;gAs=0.;
 float ins=1.-smoothstep(-.9,.15,gD+(n2-.5)*.8);
 // koleiny i asfalt liczone tylko na drodze, reszta pola ich nie potrzebuje
-if(ins>0.){n3=fb(w*.5+20.);rd=1.-smoothstep(vI.z-.5,vI.z+.3,l);float lc=vI.z>3.33?vI.z*.5:0.;
-float lw=(vn(w*.07)-.5)*.34+(vn(w*.31+4.)-.5)*.12;l+=lw;float dN=fb(w*4.3);rut=vI.z>3.33?max(exp(-pow((l-lc+.74)/.33,2.)),exp(-pow((l-lc-.74)/.33,2.))):exp(-pow((l-.76)/.36,2.));
+if(ins>0.){n3=fb(w*.5+20.,-1.);rd=1.-smoothstep(vI.z-.5,vI.z+.3,l);float lc=vI.z>3.33?vI.z*.5:0.;
+float lw=(vn(w*.07)-.5)*.34+(vn(w*.31+4.)-.5)*.12;l+=lw;float dN=fb(w*4.3,2.1);rut=vI.z>3.33?max(exp(-pow((l-lc+.74)/.33,2.)),exp(-pow((l-lc-.74)/.33,2.))):exp(-pow((l-.76)/.36,2.));
 rut*=(1.-vP)*(1.-smoothstep(1.25,1.9,ft));float base=rut*rd*.62+n1*.42+(vn(w*1.1)-.5)*.22;base=mix(base,n1*.42+vn(w*.13+7.)*.5+vn(vec2(w.x*.5+w.y*.9,w.y*.5-w.x*.12)*.9)*.22+.14,vP);
 gAs=ins*(uCond>1.5?smoothstep(.12,.32,base+.1):uCond>.5?smoothstep(.95,1.2,base)*.5:smoothstep(.70,.86,base+(dN-.5)*.55+(n2-.5)*.18)*.78);}
 gPk=ins;
@@ -101,7 +102,7 @@ vec3 sn=mix(texture2D(tSn,w*.12).rgb,texture2D(tSn,w.yx*.043+.3).rgb,.5)*1.95;
 sn=mix(vec3(.80),mix(sn,vec3(dot(sn,vec3(.333))),.7),.55)*vec3(.975,.995,1.02);
 vec3 pk=sn*mix(vec3(.70,.73,.78),vec3(.93,.95,.98),smoothstep(.3,.7,n3+(n2-.5)*.4))*(1.-.28*rut*rd);
 if(uCond>.5&&uCond<1.5)pk*=vec3(.62,.72,.82);
-vec3 ph=vec3(0.);ph=texture2D(tPh,vec2(w.x,-w.y)/${(2 * this.half).toFixed(1)}+.5).rgb;float pl=dot(ph,vec3(.33));ph=mix(vec3(pl)*vec3(1.,.98,.93),ph,.45);float pf=smoothstep(1.5,8.,gD),pp=pf>0.?smoothstep(.36,.66,fb(w*.55+7.)*.62+n1*.45):0.;sn*=mix(vec3(1.),clamp(ph/max(pl,.02),.8,1.2),.12*pf);sn*=1.02;sn=mix(sn,ph*1.2,pf*(.05+.22*pp));if(vI.z<0.)sn=mix(sn,ph*.55+vec3(.035,.04,.045),clamp(-vI.z-1.,0.,1.)*.9);
+vec3 ph=vec3(0.);ph=texture2D(tPh,vec2(w.x,-w.y)/${(2 * this.half).toFixed(1)}+.5).rgb;float pl=dot(ph,vec3(.33));ph=mix(vec3(pl)*vec3(1.,.98,.93),ph,.45);float pf=smoothstep(1.5,8.,gD),pp=pf>0.?smoothstep(.36,.66,fb(w*.55+7.,-.86)*.62+n1*.45):0.;sn*=mix(vec3(1.),clamp(ph/max(pl,.02),.8,1.2),.12*pf);sn*=1.02;sn=mix(sn,ph*1.2,pf*(.05+.22*pp));if(vI.z<0.)sn=mix(sn,ph*.55+vec3(.035,.04,.045),clamp(-vI.z-1.,0.,1.)*.9);
 float slush=smoothstep(2.6,.2,gD)*smoothstep(.45,.75,n2+n1*.3)*(1.-ins);
 sn=mix(sn,vec3(.33,.31,.29),slush*.55);
 vec3 as=vec3(0.);if(gAs>.002){as=mix(textureGrad(tAs,w*.31,gx*.31,gy*.31).rgb,textureGrad(tAs,w*.31,gx*9.92,gy*9.92).rgb,.65)*textureGrad(tAs,w*.071,gx*.568,gy*.568).rgb*3.2;as=mix(as,vec3(dot(as,vec3(.33))),.6)*.75;if(vI.z>0.&&vI.z<1.7)as=mix(as,vec3(.20,.145,.10)*(.6+.8*n2),.8);}
@@ -116,7 +117,7 @@ nm=mix(nm*vec3(vec2(mix(1.1,.75,gPk)),1.),na*vec3(.4,.4,1.),gAs);
 float dc=length(cameraPosition-vWP);nm.xy*=.24/(1.+dc*.06);
 vec3 wn=normalize(vec3(nm.x,0.,-nm.y)*1.+inverseTransformDirection(normal,viewMatrix)*nm.z);
 normal=normalize((viewMatrix*vec4(wn,0.)).xyz);
-float fd=smoothstep(60.,8.,dc)*smoothstep(.22,.02,length(abs(gx)+abs(gy)));if(fd>.003){float cl=vn(w*4.5)*.7+vn(w*9.)*.3;float hB=-(rut*rd*gPk)*.055*(1.-gAs*.6)+(cl-.5)*mix(.016,.007,gPk)*(1.-gAs)+smoothstep(.55,.8,fb(w*2.3+5.))*.05*(1.-gPk)+(n2-.5)*.03*(1.-gAs)-gAs*.012;vec3 sX=dFdx(vWP),sY=dFdy(vWP);vec3 gN=normalize(inverseTransformDirection(normal,viewMatrix));vec3 r1=cross(sY,gN),r2=cross(gN,sX);float dt=dot(sX,r1);vec3 gr=sign(dt)*(dFdx(hB)*r1+dFdy(hB)*r2);vec3 bn=normalize(abs(dt)*gN-gr*fd*.62);normal=normalize((viewMatrix*vec4(bn,0.)).xyz);}`)
+float fd=smoothstep(60.,8.,dc)*smoothstep(.22,.02,length(abs(gx)+abs(gy)));if(fd>.003){float cl=vn(w*4.5)*.7+vn(w*9.)*.3;float hB=-(rut*rd*gPk)*.055*(1.-gAs*.6)+(cl-.5)*mix(.016,.007,gPk)*(1.-gAs)+smoothstep(.55,.8,fv(w*2.3+5.))*.05*(1.-gPk)+(n2-.5)*.03*(1.-gAs)-gAs*.012;vec3 sX=dFdx(vWP),sY=dFdy(vWP);vec3 gN=normalize(inverseTransformDirection(normal,viewMatrix));vec3 r1=cross(sY,gN),r2=cross(gN,sX);float dt=dot(sX,r1);vec3 gr=sign(dt)*(dFdx(hB)*r1+dFdy(hB)*r2);vec3 bn=normalize(abs(dt)*gN-gr*fd*.62);normal=normalize((viewMatrix*vec4(bn,0.)).xyz);}`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 float lm=texture2D(tLamp,vWP.xz/${(2 * this.half).toFixed(1)}+.5).r;
 reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.62,.30)*lm*uLamp*smoothstep(52.,82.,length(cameraPosition-vWP));
@@ -144,7 +145,7 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.62,.30)*lm*uLamp*smooths
     for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { const mx = (i + .5) * C, mz = (j + .5) * C, d = Math.hypot(mx - x, mz - z); if (d > R || Math.abs(mx) > this.half - 40 || Math.abs(mz) > this.half - 40) continue; const k = i + ',' + j, h = this.chunks.get(k); let road = h ? h.road : this.roadK.get(k); if (road === undefined) { const o = {}; road = false; for (let a = 0; a <= 6 && !road; a++) for (let b = 0; b <= 6; b++) if (this.info((i + a / 6) * C, (j + b / 6) * C, o).d < 7) { road = true; break; } this.roadK.set(k, road); } const lod = road ? (d < L2 ? 2 : d < L1 ? 1 : 0) : (d < L2 ? 1 : 0); if (!h || h.lod < lod) todo.push([d + (h ? 60 : 0), i, j, k, lod, road]); }
     todo.sort((a, b) => a[0] - b[0]); { const ms = todo.find(q => !this.chunks.has(q[3])), u = this.groundMat.userData.u.uFar, w = Math.min(R, ms ? ms[0] : R) - 45; u.value = Math.max(w, 40); if (budget < 4 && ms && ms[0] < 130) budget = 4; if (budget >= 4) this.job = null; const end = budget >= 4 ? Infinity : performance.now() + (ms && ms[0] < 210 ? 5 : 2.2);
       if (this.job && !todo.some(q => q[3] === this.job.k && q[4] === this.job.lod)) this.job = null;
-      for (let n = 0; n < Math.max(budget, 3); n++) { let w = this.job; if (!w) { const q = todo.find(q => !q.ok); if (!q || n >= budget && budget >= 4) break; const [, i, j, k, lod, road] = q; w = this.job = { q, i, j, k, lod, road, f: this.chunkJob(i * C, j * C, [10, 32, 80][lod]) }; } if (!w.f(end)) break; const q = todo.find(q => q[3] === w.k); if (q) q.ok = 1; const h = this.chunks.get(w.k), m = w.f.m; this.group.add(m); if (h) { this.group.remove(h.m); h.m.geometry.dispose(); } this.chunks.set(w.k, { m, lod: w.lod, road: w.road, x: (w.i + .5) * C, z: (w.j + .5) * C }); this.job = null; if (performance.now() > end) break; } }
+      for (let n = 0; n < Math.max(budget, 3); n++) { let w = this.job; if (!w) { const q = todo.find(q => !q.ok); if (!q || n >= budget && budget >= 4) break; const [, i, j, k, lod, road] = q; w = this.job = { q, i, j, k, lod, road, f: this.chunkJob(i * C, j * C, (TOUCH && !cfg.q ? [10, 24, 60] : [10, 32, 80])[lod]) }; } if (!w.f(end)) break; const q = todo.find(q => q[3] === w.k); if (q) q.ok = 1; const h = this.chunks.get(w.k), m = w.f.m; this.group.add(m); if (h) { this.group.remove(h.m); h.m.geometry.dispose(); } this.chunks.set(w.k, { m, lod: w.lod, road: w.road, x: (w.i + .5) * C, z: (w.j + .5) * C }); this.job = null; if (performance.now() > end) break; } }
     for (const [k, h] of this.chunks) if (Math.hypot(h.x - x, h.z - z) > R + 90) { this.group.remove(h.m); h.m.geometry.dispose(); this.chunks.delete(k); }
     const TT = this.TT, tr = Math.ceil(this.treeR / TT), ti = Math.floor(x / TT), tj = Math.floor(z / TT); let made = 0;
     for (let j = tj - tr; j <= tj + tr; j++) for (let i = ti - tr; i <= ti + tr; i++) { const k = i + ',' + j, d = Math.hypot((i + .5) * TT - x, (j + .5) * TT - z); let t = this.trees.get(k); if (!t) { if (d < this.treeR && made < budget) { made++; t = this.treeTile(i, j, k); this.trees.set(k, t); } else { if (d < this.treeR) todo.push(0); continue; } } const near = d < 120; if (!t.side && d < 190 && !made && budget < 4 || !t.side && d < 190 && budget >= 4) { made++; this.sidePart(k, t, budget < 4 ? 7 : 1e9); } for (const m of t.near) m.visible = near; for (const m of t.far) m.castShadow = d < 240; }
