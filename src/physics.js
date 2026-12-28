@@ -57,7 +57,7 @@ class Car {
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
     this.mus = this.wp.map(([px, pz], i) => {
       const lx = px + this.cgx, wx = this.x + lx * c + pz * s, wz = this.z - lx * s + pz * c, o = World.info(wx, wz, this.sinfo[i]); o.x = wx; o.z = wz; this.wy[i] = World.ground(wx, wz, {});
-      let m = mu0; if (o.d > .1) m = Math.min(m, .52); else if (env.mu < .7) m *= .93 + .2 * vnoise(wx * .35, wz * .35) + (o.dRoad < 0 && o.hw > 3 && Math.min(Math.abs(Math.abs(o.lat) - .94), Math.abs(Math.abs(o.lat) - 2.42)) < .28 ? .10 : 0);
+      let m = mu0; if (o.d > .1) m = Math.min(m, .52); else if (env.mu < .7) m *= .93 + .2 * vnoise(wx * .35, wz * .35) + (o.dRoad < 0 && o.hw > 3.33 && Math.abs(Math.abs(Math.abs(o.lat) - o.hw * .5) - .74) < .28 ? .10 : 0);
       return m;
     });
     const e = 1.2, gx = (World.ground(this.x + e, this.z) - World.ground(this.x - e, this.z)) / (2 * e), gz = (World.ground(this.x, this.z + e) - World.ground(this.x, this.z - e)) / (2 * e); this.gx = clamp(gx, -.6, .6); this.gz = clamp(gz, -.6, .6);

@@ -15,13 +15,13 @@ function canvasTex(w, h, draw, srgb = true) {
 
 // Mapa: prawdziwy Chmielnik (woj. podkarpackie). Drogi i budynki: (c) OpenStreetMap contributors (ODbL)
 const World = {
-  circ: new Map(), blds: new Map(), lamps: [], chunks: new Map(), trees: new Map(), C: 48, TT: 96, HW: [3.35, 2.7, 2.05, 1.45],
+  circ: new Map(), blds: new Map(), lamps: [], chunks: new Map(), trees: new Map(), C: 48, TT: 96, HW: [3.35, 2.7, 2.05, 1.45], HW2: [4.3, 3.3, 2.6, 1.75], // połowa szerokości: z mapy / poszerzona w grze
   initRoad() {
     const M = window.CHMIELNIK; this.half = M.H; this.st = M.st; this.GN = 2 * M.H / M.st + 1; this.E = Float32Array.from(M.elev, v => v / 10);
     const X = [], Z = [], Y = [], R = [], K = []; this.roads = [];
     M.roads.forEach((r, ri) => { const s0 = X.length, n = r.p.length / 2; for (let i = 0; i < n; i++) { const x = r.p[i * 2] / 10, z = r.p[i * 2 + 1] / 10; X.push(x); Z.push(z); Y.push(this.dem(x, z)); R.push(ri); K.push(i < n - 1 ? 1 : 0); } this.roads.push({ c: r.c, s: s0, n, hw: this.HW[r.c] }); });
     for (let it = 0; it < 14; it++) { const q = Y.slice(); for (const r of this.roads) for (let i = r.s + 1; i < r.s + r.n - 1; i++) Y[i] = (q[i - 1] + 2 * q[i] + q[i + 1]) / 4; }
-    this.X = Float32Array.from(X); this.Z = Float32Array.from(Z); this.Y = Float32Array.from(Y); this.R = Uint16Array.from(R);
+    this.X = Float32Array.from(X); this.Z = Float32Array.from(Z); this.Y = Float32Array.from(Y); this.R = Uint16Array.from(R); this.W = Float32Array.from(R, q => this.roads[q].hw);
     this.gc = 24; this.gn = Math.ceil(2 * M.H / this.gc); this.cell = Array.from({ length: this.gn * this.gn }, () => null); this.pcell = new Map();
     const put = (i, x0, x1, z0, z1, m, tgt) => { const g = v => clamp(Math.floor((v + M.H) / this.gc), 0, this.gn - 1); for (let b = g(z0 - m); b <= g(z1 + m); b++) for (let a = g(x0 - m); a <= g(x1 + m); a++) { const k = b * this.gn + a; if (tgt) { tgt.has(k) || tgt.set(k, []); tgt.get(k).push(i); } else (this.cell[k] || (this.cell[k] = [])).push(i); } };
     for (let i = 0; i < X.length; i++) if (K[i]) put(i, Math.min(X[i], X[i + 1]), Math.max(X[i], X[i + 1]), Math.min(Z[i], Z[i + 1]), Math.max(Z[i], Z[i + 1]), 17);
@@ -33,12 +33,19 @@ const World = {
     const n = this.GN; let u = clamp((x + this.half) / this.st, 1, n - 3.001), v = clamp((z + this.half) / this.st, 1, n - 3.001); const i = u | 0, j = v | 0; u -= i; v -= j;
     const b = t => { const s = 1 - t; return [s * s * s / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (3 * s * s * s - 6 * s * s + 4) / 6, t * t * t / 6]; }, a = b(u), c = b(v); let r = 0; for (let q = 0; q < 4; q++) { const k = (j + q - 1) * n + i - 1; r += c[q] * (a[0] * this.E[k] + a[1] * this.E[k + 1] + a[2] * this.E[k + 2] + a[3] * this.E[k + 3]); } return r;
   },
+  // poszerza drogi tam, gdzie jest miejsce; przy ciasno stojących domach zostaje szerokość z mapy
+  widen() {
+    const { X, Z, R, W } = this, n = X.length; for (let i = 0; i < n; i++) W[i] = this.HW2[this.roads[R[i]].c];
+    for (const b of this.B) b.p.forEach((p, k) => { const q = b.p[(k + 1) % b.p.length], m = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]))); for (let e = 0; e < m; e++) { const x = p[0] + (q[0] - p[0]) * e / m, z = p[1] + (q[1] - p[1]) * e / m, L = this.cell[clamp(Math.floor((z + this.half) / this.gc), 0, this.gn - 1) * this.gn + clamp(Math.floor((x + this.half) / this.gc), 0, this.gn - 1)]; if (!L) continue; for (const i of L) { const ex = X[i + 1] - X[i], ez = Z[i + 1] - Z[i], t = clamp(((x - X[i]) * ex + (z - Z[i]) * ez) / (ex * ex + ez * ez || 1), 0, 1), a = Math.max(this.HW[this.roads[R[i]].c], Math.hypot(x - X[i] - t * ex, z - Z[i] - t * ez) - 1); if (a < W[i]) W[i] = a; if (a < W[i + 1]) W[i + 1] = a; } } });
+    const lim = (i, j) => { if (R[i] === R[j]) W[i] = Math.min(W[i], W[j] + Math.hypot(X[i] - X[j], Z[i] - Z[j]) * .05); }; for (let i = 1; i < n; i++) lim(i, i - 1); for (let i = n - 2; i >= 0; i--) lim(i, i + 1);
+    for (const r of this.roads) r.hw = this.HW2[r.c];
+  },
   polyD(p, x, z) { let d = 1e9, ins = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j], ex = b[0] - a[0], ez = b[1] - a[1], t = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez), 0, 1), dx = x - a[0] - t * ex, dz = z - a[1] - t * ez; d = Math.min(d, dx * dx + dz * dz); if ((a[1] > z) !== (b[1] > z) && x < ex * (z - a[1]) / ez + a[0]) ins = !ins; } d = Math.sqrt(d); return ins ? -d : d; },
   // d: odległość od krawędzi jezdni (ujemna = na jezdni), lat: odległość od osi, y: wysokość gruntu
   info(x, z, o = {}) {
     const g = clamp(Math.floor((z + this.half) / this.gc), 0, this.gn - 1) * this.gn + clamp(Math.floor((x + this.half) / this.gc), 0, this.gn - 1), L = this.cell[g]; let best = 60, sw = 0, sy = 0; o.lat = 99; o.hw = 3; o.c = 9; o.dRoad = 60; o.tx = 1; o.tz = 0;
-    if (L) { const X = this.X, Z = this.Z, Y = this.Y; let cr = -1, cd = 1e9, cy = 0, cs = 0, ci = 0; const flush = () => { if (cr < 0) return; const r = this.roads[cr], dl = Math.sqrt(cd), d = dl - r.hw, q = Math.max(d, 0); if (q < 9) { const f = 1 - q / 9, w = f * f * (3 - 2 * f) / (.25 + cd / (r.hw * r.hw)); sw += w; sy += w * cy; } if (d < best) { best = d; o.lat = cs * dl; o.hw = r.hw; o.c = r.c; o.i = ci; o.cx = X[ci]; o.cz = Z[ci]; const ax = X[ci + 1] - X[ci], az = Z[ci + 1] - Z[ci], l = Math.hypot(ax, az) || 1; o.tx = ax / l; o.tz = az / l; } };
-      for (let q = 0; q < L.length; q++) { const i = L[q], r = this.R[i]; if (r !== cr) { flush(); cr = r; cd = 1e9; } const ax = X[i], az = Z[i], ex = X[i + 1] - ax, ez = Z[i + 1] - az, px = x - ax, pz = z - az; let t = (px * ex + pz * ez) / (ex * ex + ez * ez); t = t < 0 ? 0 : t > 1 ? 1 : t; const dx = px - t * ex, dz = pz - t * ez, d = dx * dx + dz * dz; if (d < cd) { cd = d; cy = Y[i] + t * (Y[i + 1] - Y[i]); cs = ex * pz - ez * px > 0 ? 1 : -1; ci = i; } } flush(); o.dRoad = best; }
+    if (L) { const X = this.X, Z = this.Z, Y = this.Y; let cr = -1, cd = 1e9, cy = 0, cs = 0, ci = 0, cw = 3; const flush = () => { if (cr < 0) return; const r = this.roads[cr], dl = Math.sqrt(cd), d = dl - cw, q = Math.max(d, 0); if (q < 9) { const f = 1 - q / 9, w = f * f * (3 - 2 * f) / (.25 + cd / (cw * cw)); sw += w; sy += w * cy; } if (d < best) { best = d; o.lat = cs * dl; o.hw = cw; o.c = r.c; o.i = ci; o.cx = X[ci]; o.cz = Z[ci]; const ax = X[ci + 1] - X[ci], az = Z[ci + 1] - Z[ci], l = Math.hypot(ax, az) || 1; o.tx = ax / l; o.tz = az / l; } };
+      for (let q = 0; q < L.length; q++) { const i = L[q], r = this.R[i]; if (r !== cr) { flush(); cr = r; cd = 1e9; } const ax = X[i], az = Z[i], ex = X[i + 1] - ax, ez = Z[i + 1] - az, px = x - ax, pz = z - az; let t = (px * ex + pz * ez) / (ex * ex + ez * ez); t = t < 0 ? 0 : t > 1 ? 1 : t; const dx = px - t * ex, dz = pz - t * ez, d = dx * dx + dz * dz; if (d < cd) { cd = d; cy = Y[i] + t * (Y[i + 1] - Y[i]); cw = this.W[i] + t * (this.W[i + 1] - this.W[i]); cs = ex * pz - ez * px > 0 ? 1 : -1; ci = i; } } flush(); o.dRoad = best; }
     const P = this.pcell.get(g); let dp = 60; if (P) for (const i of P) dp = Math.min(dp, this.polyD(this.parks[i], x, z)); if (dp < best) { o.c = dp < 0 && best > 0 ? 5 : o.c; }
     const d = o.d = Math.min(best, dp), w0 = sstep(0, 9, Math.max(best, 0)) * 1.2 + 1e-4; let y = (sy + w0 * this.dem(x, z)) / (sw + w0);
     if (d > 0) { const n = vnoise(x * .9, z * .9), big = o.c === 3 ? .22 : o.c === 2 ? .45 : 1, m = o.c < 2 && dp > 7 ? sstep(.32, .5, vnoise(x * .013 + 9, z * .013)) : 0;
@@ -63,8 +70,8 @@ float fb(vec2 p){return vn(p)*.5+vn(p*2.1+7.)*.3+vn(p*4.3+3.)*.2;}
 vec2 w=vWP.xz;gD=vI.y;if(vI.z<0.&&distance(cameraPosition.xz,w)<uFar)discard;float l=abs(vI.x);
 float n1=fb(w*.13),n2=fb(w*1.7),n3=fb(w*vec2(.5)+20.);
 float ins=1.-smoothstep(-.9,.15,gD+(n2-.5)*.8);
-float rd=1.-smoothstep(vI.z-.5,vI.z+.3,l);float lc=vI.z>3.?vI.z*.5:0.;
-float lw=(vn(w*.07)-.5)*.34+(vn(w*.31+4.)-.5)*.12;l+=lw;float dN=fb(w*4.3);float rut=vI.z>3.?max(exp(-pow((l-lc+.74)/.33,2.)),exp(-pow((l-lc-.74)/.33,2.))):exp(-pow((l-.76)/.36,2.));
+float rd=1.-smoothstep(vI.z-.5,vI.z+.3,l);float lc=vI.z>3.33?vI.z*.5:0.;
+float lw=(vn(w*.07)-.5)*.34+(vn(w*.31+4.)-.5)*.12;l+=lw;float dN=fb(w*4.3);float rut=vI.z>3.33?max(exp(-pow((l-lc+.74)/.33,2.)),exp(-pow((l-lc-.74)/.33,2.))):exp(-pow((l-.76)/.36,2.));
 float base=rut*rd*.62+n1*.42+(vn(w*1.1)-.5)*.22;
 gAs=ins*(uCond>1.5?smoothstep(.12,.32,base+.1):uCond>.5?smoothstep(.95,1.2,base)*.5:smoothstep(.70,.86,base+(dN-.5)*.55+(n2-.5)*.18)*.78);
 gPk=ins;
@@ -236,7 +243,7 @@ gHs=rs(rP.xz);float th=clamp(tl*2.4,0.,1.);gSw=smoothstep(.36,.46,gHs+.07-th*.05
     for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) { const q = j * w + i, a = bi + i, b = bj + j, x = a * S - this.half, z = b * S - this.half, nx = h(a - 1, b) - h(a + 1, b), nz = h(a, b - 1) - h(a, b + 1), L = Math.hypot(nx, 2 * S, nz); let c = 0, m = 0; for (const [u, v] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]]) { const t = this.canopy(x + u, z + v) & 7; if (t) { c++; m = Math.max(m, this.treeH[t]); } } P.set([x, h(a, b) + (c > 1 ? m * (.7 + .25 * hash2(a, b)) : -3.5), z], q * 3); const rx = c ? (hash2(a, b + 7) - .5) * .8 : 0, rz = c ? (hash2(a + 9, b) - .5) * .8 : 0; N.set([nx / L + rx, 2 * S / L, nz / L + rz], q * 3); I.set([99, 60, -1 - c / 5], q * 3); if (i < w - 1 && j < hh - 1) ix.push(q, q + w, q + 1, q + 1, q + w, q + w + 1); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('aInfo', new T.BufferAttribute(I, 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(w * hh * 2), 2)); g.setIndex(ix); const m = new T.Mesh(g, this.groundMat); root.add(m); this.fars.push({ g: m, x: (bi + (w - 1) / 2) * S - this.half, z: (bj + (hh - 1) / 2) * S - this.half }); } return root; },
   build(tex, q) {
-    this.density = q; this.houseR = q < .6 ? 750 : 1300; this.farR = q < .6 ? 1800 : 2900; this.viewR = q < .6 ? 310 : 600; this.treeR = q < .6 ? 260 : 560; this.smoke = []; this.group = new T.Group(); this.loadBld(); this.placeLamps(); this.mat(tex); this.treeA = this.treeAssets(); this.roadTiles(); this.group.add(this.buildLamps(), this.buildCity(tex), this.buildExtras(), this.farMesh()); return this.group;
+    this.density = q; this.houseR = q < .6 ? 750 : 1300; this.farR = q < .6 ? 1800 : 2900; this.viewR = q < .6 ? 310 : 600; this.treeR = q < .6 ? 260 : 560; this.smoke = []; this.group = new T.Group(); this.loadBld(); this.widen(); this.placeLamps(); this.mat(tex); this.treeA = this.treeAssets(); this.roadTiles(); this.group.add(this.buildLamps(), this.buildCity(tex), this.buildExtras(), this.farMesh()); return this.group;
   },
   hit(x, z, r) {
     let best = null; const put = (nx, nz, dp) => { if (dp > 0 && (!best || dp > best.depth)) best = { nx, nz, depth: dp }; }, ci = Math.floor(x / 16), cj = Math.floor(z / 16);
