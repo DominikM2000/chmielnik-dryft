@@ -15,10 +15,10 @@ const CARS = {
 };
 const DIFFS = { weld: 'Zaspawany', lsd: 'Szpera 40%', open: 'Seryjny otwarty' };
 const TYRES = { bald: { n: 'Łyse zimówki', g: .84 }, win: { n: 'Zimówki', g: 1 }, stud: { n: 'Kolce', g: 1.35 } };
-const SURF = { snow: { n: 'Ubity śnieg', mu: .44, c: 0 }, ice: { n: 'Lód', mu: .24, c: 1 }, wet: { n: 'Mokry asfalt', mu: .86, c: 2 } };
+const SURF = { snow: { n: 'Ubity śnieg', mu: .64, c: 0 }, ice: { n: 'Lód', mu: .32, c: 1 }, wet: { n: 'Mokry asfalt', mu: .95, c: 2 } };
 const GEARS = { '-1': -3.7, 0: 0, 1: 4.21, 2: 2.49, 3: 1.66, 4: 1.24, 5: 1.0, 6: .83 };
 
-const TR = .315, DT = 1 / 240;
+const TR = .315, DT = 1 / 240, G0 = c => c.gear !== 0;
 class Car {
   constructor(cfg) { this.cfg = cfg; this.x = 0; this.z = 0; this.yaw = 0; this.vx = this.vz = this.r = 0; this.w = [0, 0, 0, 0]; this.we = 80; this.gear = 1; this.clutch = 1; this.boost = 0; this.ax = this.ay = 0; this.steer = 0; this.thr = 0; this.cut = 0; this.shiftT = 0; this.revHold = 0; this.y = 0; this.vy = 0; this.pitch = this.roll = 0; this.vp = this.vr = 0; this.slip = [0, 0, 0, 0]; this.sinfo = [{}, {}, {}, {}]; this.wy = [0, 0, 0, 0]; this.N = [0, 0, 0, 0]; this.acc = 0; this.hitForce = 0; this.angF = 0; this.hbk = 0; this.brk = 0; this.upT = 0; this.temp = 82; this.dead = false; this.limp = false; this.limHits = 0; this.comp = [0, 0, 0, 0]; this.wyS = null; this.absF = [1, 1, 1, 1]; this.FX = this.FZ = 0; this.ext = null; this.hp = 100; this.pull = 0; this.rad = 0; this.wreck = false; this.setup(); }
   setup() {
@@ -56,7 +56,7 @@ class Car {
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
     this.mus = this.wp.map(([px, pz], i) => {
       const lx = px + this.cgx, wx = this.x + lx * c + pz * s, wz = this.z - lx * s + pz * c, o = World.info(wx, wz, this.sinfo[i]); o.x = wx; o.z = wz; this.wy[i] = World.ground(wx, wz, {});
-      let m = mu0; if (o.d > .1) m = Math.min(m, .38); else if (env.mu < .7) m *= .93 + .2 * vnoise(wx * .35, wz * .35) + (o.dRoad < 0 && o.hw > 3 && Math.min(Math.abs(Math.abs(o.lat) - .94), Math.abs(Math.abs(o.lat) - 2.42)) < .28 ? .10 : 0);
+      let m = mu0; if (o.d > .1) m = Math.min(m, .52); else if (env.mu < .7) m *= .93 + .2 * vnoise(wx * .35, wz * .35) + (o.dRoad < 0 && o.hw > 3 && Math.min(Math.abs(Math.abs(o.lat) - .94), Math.abs(Math.abs(o.lat) - 2.42)) < .28 ? .10 : 0);
       return m;
     });
     const e = 1.2, gx = (World.ground(this.x + e, this.z) - World.ground(this.x - e, this.z)) / (2 * e), gz = (World.ground(this.x, this.z + e) - World.ground(this.x, this.z - e)) / (2 * e); this.gx = clamp(gx, -.6, .6); this.gz = clamp(gz, -.6, .6);
@@ -66,7 +66,7 @@ class Car {
   step(dt, inp) {
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw), u = this.vx * c - this.vz * s, w = this.vx * s + this.vz * c, L = this.a + this.b, g = 9.81, e = this.eng;
     // silnik
-    const rpm = this.rpm; if (rpm > e.red) { if (this.cut <= 0) this.limHits++; this.cut = .055; } this.cut -= dt; let thr = this.cut > 0 || this.shiftT > 0 || this.dead ? 0 : this.thr; if (this.limp) thr = rpm > 3200 ? 0 : thr * .5; if (this.hp < 85) { const q = this.wear; thr *= 1 - .85 * q; if (this.hp < 50) { if (this.mis > 0) { this.mis -= dt; thr = 0; } else if (Math.random() < dt * (50 - this.hp) * .16) this.mis = .05 + Math.random() * .12; } }
+    const rpm = this.rpm; if (rpm > e.red) { if (this.cut <= 0) this.limHits++; this.cut = .055; } this.cut -= dt; let thr = this.cut > 0 || this.shiftT > 0 || this.dead ? 0 : this.thr; const H = inp.help || 0, bt = Math.atan2(w, Math.max(Math.abs(u), 2)); if (inp.hb > .3 || inp.clutch > .3) this.kick = 1.6; else this.kick = Math.max(0, (this.kick || 0) - dt); if (H && G0(this)) { const want = Math.max(sstep(.12, .35, Math.abs(bt)), this.kick > 0 ? 1 : 0, u < 7 ? sstep(.6, 1, Math.abs(inp.steer)) : 0), al = lerp(1.1 + Math.abs(u) * .06, 7.5, want), sl = Math.abs((this.w[2] + this.w[3]) / 2 * TR) - Math.abs(u); thr *= lerp(1, clamp(1 - (sl - al) / 2.5, .06, 1), H); } if (this.limp) thr = rpm > 3200 ? 0 : thr * .5; if (this.hp < 85) { const q = this.wear; thr *= 1 - .85 * q; if (this.hp < 50) { if (this.mis > 0) { this.mis -= dt; thr = 0; } else if (Math.random() < dt * (50 - this.hp) * .16) this.mis = .05 + Math.random() * .12; } }
     if (e.turbo) { const tg = thr * sstep(1300, 3200, rpm); this.boost += (tg - this.boost) * dt * (tg > this.boost ? e.spool : 7); }
     const bf = e.turbo ? .5 + .5 * this.boost : 1; let Te = this.torqueAt(rpm) * bf * thr - (14 + rpm * .0075) * (1 - thr * .7); if (this.dead) Te = -40 - rpm * .02; else if (rpm < e.idle) Te += Math.min((e.idle - rpm) * .6, inp.autoCl || this.auto ? 400 : 75); 
     // sprzęgło + skrzynia
@@ -103,7 +103,7 @@ class Car {
     else { let tb = 0; const dw = this.w[2] - this.w[3]; if (this.cfg.diff === 'lsd') { const mx = 90 + .4 * Math.abs(Tw); tb = clamp(dw * 90, -mx, mx); } else tb = clamp(dw * 10, -25, 25); spin(2, Tw / 2 - tb, brkR / 2, Iw + .5); spin(3, Tw / 2 + tb, brkR / 2, Iw + .5); }
     // nadwozie
     FX -= .42 * u * Math.abs(u); FZ -= 1.2 * w * Math.abs(w); this.FX = FX; this.FZ = FZ; if (this.ext) { FX += this.ext.fx * c - this.ext.fz * s; FZ += this.ext.fx * s + this.ext.fz * c; MZ += this.ext.m; } const aX = FX / this.m, aZ = FZ / this.m; const k = Math.min(1, dt * 14); this.ax += (aX - this.ax) * k; this.ay += (aZ - this.ay) * k;
-    this.vx += (aX * c + aZ * s - g * this.gx) * dt; this.vz += (-aX * s + aZ * c - g * this.gz) * dt; this.r += MZ / this.Iz * dt; this.r *= 1 - .12 * dt;
+    this.vx += (aX * c + aZ * s - g * this.gx) * dt; this.vz += (-aX * s + aZ * c - g * this.gz) * dt; this.r += MZ / this.Iz * dt; this.r *= 1 - .12 * dt; if (H && this.speed > 3 && u > -1) { const ab = Math.abs(bt), out = this.r * bt > 0; if (out && ab > .45) this.r -= Math.sign(bt) * Math.min(Math.abs(this.r), (ab - .45) * 9 * H * dt); if (ab < .3 && this.kick <= 0 && inp.steer * this.r <= 0) this.r *= 1 - 1.6 * H * dt; }
     // postój: nie ślizgaj się w nieskończoność
     if (this.speed < .25 && this.thr < .05 && Math.abs(this.w[2]) < 1) { const q = Math.exp(-dt * 12); this.vx *= q; this.vz *= q; this.r *= q; }
     this.x += this.vx * dt; this.z += this.vz * dt; this.yaw += this.r * dt;
