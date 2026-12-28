@@ -15,7 +15,6 @@ Gra jest do użytku prywatnego, niekomercyjnego (wymaga tego licencja modelu F34
 
 ## Biblioteki
 - three.js, MIT
-- PeerJS, MIT
 
 BMW jest znakiem towarowym BMW AG. Gra nie jest z nią powiązana.
 

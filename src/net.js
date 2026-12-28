@@ -1,15 +1,54 @@
-// SIEĆ: połączenie bezpośrednie między graczami (WebRTC). Założyciel pokoju przekazuje pakiety reszcie.
-const Net = {
-  id: null, host: false, conns: new Map(), on: {}, code: '', PRE: 'chmielnik-dryft-gmina9-',
-  mk() { return Array.from(crypto.getRandomValues(new Uint8Array(5)), v => 'ABCDEFGHJKLMNPRSTUWXYZ23456789'[v % 29]).join(''); },
-  create() { return new Promise((ok, no) => { const code = this.mk(), p = this.peer = new Peer(this.PRE + code); const t = setTimeout(() => no(Error('Serwer łączenia nie odpowiada. Sprawdź internet.')), 15000); p.on('open', () => { clearTimeout(t); this.host = true; this.id = 'H'; this.code = code; this.live = true; ok(code); }); let n = 0; p.on('connection', c => { const id = 'P' + (++n) + Math.random().toString(36).slice(2, 5); c.on('open', () => { this.conns.set(id, c); for (const t of [0, 250, 800]) setTimeout(() => { if (c.open) c.send({ t: 'hi', id }); }, t); }); c.on('data', d => { if (!d || typeof d !== 'object') return; d.from = id; this.relay(d, id); this.emit(d); }); const bye = () => { if (this.conns.delete(id)) { const d = { t: 'bye', from: id }; this.relay(d, id); this.emit(d); } }; c.on('close', bye); c.on('error', bye); }); p.on('error', e => { clearTimeout(t); if (!this.live) no(Error(this.err(e))); }); p.on('disconnected', () => { if (this.live && !p.destroyed) setTimeout(() => { try { p.reconnect(); } catch { } }, 1500); }); }); },
-  join(code) { return new Promise((ok, no) => { const p = this.peer = new Peer(), t = setTimeout(() => { p.destroy(); no(Error('Nie udało się połączyć z pokojem ' + code + '.')); }, 20000); p.on('open', () => { const c = p.connect(this.PRE + code, { reliable: false, serialization: 'json' }); this.conns.set('H', c); c.on('data', d => { if (!d || typeof d !== 'object') return; if (d.t === 'hi') { if (this.live) return; clearTimeout(t); this.id = d.id; this.code = code; this.live = true; ok(code); return; } if (!d.from) d.from = 'H'; this.emit(d); }); c.on('close', () => { if (this.live) { this.live = false; this.emit({ t: 'lost', from: 'H' }); } }); }); p.on('error', e => { clearTimeout(t); if (!this.live) no(Error(this.err(e))); }); }); },
-  err(e) { return { 'peer-unavailable': 'Nie ma takiego pokoju. Sprawdź kod.', network: 'Brak połączenia z serwerem łączenia.', 'browser-incompatible': 'Ta przeglądarka nie obsługuje WebRTC. Użyj Chrome albo Edge.' }[e.type] || 'Błąd połączenia: ' + e.type; },
-  relay(d, skip) { for (const [k, c] of this.conns) if (k !== skip && c.open) c.send(d); },
-  // pozycja leci 25 razy na sekundę i może zginąć; reszta (czat, uderzenia, lina, lokalizacja) idzie trzy razy, a odbiorca bierze ją raz
-  FAST: { s: 1, pg: 1, po: 1 }, seen: new Set(),
-  send(d) { if (!this.live) return; if (!this.FAST[d.t]) { d.n = Math.random().toString(36).slice(2, 10); for (const t of [90, 300]) setTimeout(() => this.push(d), t); } this.push(d); },
-  push(d) { if (!this.live) return; if (this.host) { d.from = 'H'; this.relay(d); } else { const c = this.conns.get('H'); if (c && c.open) c.send(d); } },
-  emit(d) { if (d.n) { const k = d.from + d.n; if (this.seen.has(k)) return; this.seen.add(k); if (this.seen.size > 400) this.seen.delete(this.seen.values().next().value); } const f = this.on[d.t]; if (f) f(d); },
-  close() { this.live = false; if (this.peer) this.peer.destroy(); this.conns.clear(); this.host = false; this.code = ''; }
+// SIEĆ: wspólny serwer dla wszystkich z linku. Gra łączy się z publicznymi serwerami wiadomości (MQTT przez WebSocket),
+// więc nie ma założyciela, którego wyjście kończy grę, i działa też przez internet komórkowy.
+const Mq = {
+  te: new TextEncoder(), td: new TextDecoder(),
+  str(s) { const b = this.te.encode(s); return [b.length >> 8, b.length & 255, ...b]; },
+  pack(h, b) { const l = []; let n = b.length; do { const q = n % 128; n = n / 128 | 0; l.push(n ? q | 128 : q); } while (n); return new Uint8Array([h, ...l, ...b]); },
+  // jedno połączenie; samo wraca po zerwaniu
+  open(url, o) {
+    const m = { ok: false, want: true, wait: 400, w: null, last: 0 }; const go = () => {
+      if (!m.want) return; clearTimeout(m.t); let w; try { w = m.w = new WebSocket(url, 'mqtt'); } catch { m.t = setTimeout(go, 5000); return; } w.binaryType = 'arraybuffer'; let buf = new Uint8Array(0); const dead = setTimeout(() => { if (!m.ok) w.close(); }, 9000);
+      w.onopen = () => { const id = this.str('cd' + Math.random().toString(36).slice(2, 14)); w.send(this.pack(16, [...this.str('MQTT'), 4, 6, 0, 60, ...id, ...this.str(o.topic), ...this.str(o.will)])); };
+      w.onmessage = e => { m.last = performance.now(); const a = new Uint8Array(e.data), b = new Uint8Array(buf.length + a.length); b.set(buf); b.set(a, buf.length); let i = 0; while (i + 2 <= b.length) { let j = i + 1, n = 0, k = 1, q; do { if (j >= b.length) { n = -1; break; } q = b[j++]; n += (q & 127) * k; k *= 128; } while (q & 128); if (n < 0 || j + n > b.length) break; const h = b[i] >> 4; if (h === 2) { if (b[j + 1]) w.close(); else w.send(this.pack(130, [0, 1, ...this.str(o.topic), 0])); } else if (h === 9) { m.ok = true; m.wait = 400; o.up(m); } else if (h === 3 && n < 6000) { const L = b[j] * 256 + b[j + 1]; o.msg(this.td.decode(b.subarray(j + 2 + L, j + n))); } i = j + n; } buf = b.slice(i); };
+      w.onclose = () => { clearTimeout(dead); if (m.w !== w) return; m.ok = false; if (m.want) { m.t = setTimeout(go, m.wait); m.wait = Math.min(m.wait * 2, 8000); } }; w.onerror = () => { }; };
+    m.pub = s => { if (m.ok && m.w.readyState === 1 && m.w.bufferedAmount < 60000) m.w.send(this.pack(48, [...this.str(o.topic), ...this.te.encode(s)])); };
+    m.ping = () => { if (m.ok && m.w.readyState === 1) m.w.send(this.pack(192, [])); };
+    // po powrocie do karty: połączenie może być martwe, choć przeglądarka jeszcze o tym nie wie
+    m.check = () => { if (!m.want) return; if (!m.w || m.w.readyState > 1) { m.wait = 400; go(); return; } const t = performance.now(); m.ping(); setTimeout(() => { if (m.want && m.last < t) { const w = m.w; m.w = null; m.ok = false; try { w.close(); } catch { } m.wait = 400; go(); } }, 2500); };
+    m.close = () => { m.want = false; clearTimeout(m.t); if (m.w) m.w.close(); m.ok = false; }; go(); return m;
+  }
 };
+const Net = {
+  id: null, live: false, code: '', on: {}, peers: new Map(), srv: [], t0: 0, seen: new Set(), PUB: 'SERWER', MAX: 12,
+  URL: ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'], PRE: 'chmielnik-dryft/g10/', FAST: { s: 1, pg: 1, po: 1 },
+  mk() { return Array.from(crypto.getRandomValues(new Uint8Array(5)), v => 'ABCDEFGHJKLMNPRSTUWXYZ23456789'[v % 29]).join(''); },
+  get up() { return this.srv.some(m => m.ok); }, get age() { return Math.round((performance.now() - this.t0) / 1000); },
+  // porę i nawierzchnię ustawia ten, kto jest najdłużej
+  oldest() { let id = this.id, b = this.t0; for (const [k, p] of this.peers) if (p.born < b - 400 || (Math.abs(p.born - b) <= 400 && k < id)) { id = k; b = p.born; } return id; },
+  get host() { return this.live && this.oldest() === this.id; },
+  // wspólny serwer: pierwszy pokój, w którym jest miejsce
+  async lobby() { for (let i = 1; i < 9; i++) { await this.join(this.PUB + (i > 1 ? '-' + i : '')); await new Promise(r => setTimeout(r, 900)); if (this.peers.size < this.MAX) break; this.close(); } return this.code; },
+  create() { return this.join(this.mk()); },
+  join(code) {
+    this.close(); this.id = Array.from(crypto.getRandomValues(new Uint8Array(8)), v => 'abcdefghijklmnopqrstuvwxyz234567'[v & 31]).join(''); this.t0 = performance.now(); const topic = this.PRE + code, will = JSON.stringify({ t: 'bye', from: this.id, w: 1 });
+    return new Promise((ok, no) => { const t = setTimeout(() => { this.close(); no(Error('Serwer gry nie odpowiada. Sprawdź internet i spróbuj jeszcze raz.')); }, 14000);
+      this.srv = this.URL.map(u => Mq.open(u, { topic, will, msg: s => this.got(s), up: () => { if (!this.live) { clearTimeout(t); this.live = true; this.code = code; ok(code); } else this.hello(); } })); });
+  },
+  hello() { if (typeof pubCfg !== 'function') return; this.send({ t: 'cfg', c: pubCfg(), a: this.age }); this.send({ t: 'who' }); },
+  // zdarzenia (czat, uderzenia, lina) idą oboma serwerami, a odbiorca bierze je raz; pozycja tylko pierwszym działającym
+  send(d) { if (!this.live) return; d.from = this.id; if (!this.FAST[d.t]) d.n = Math.random().toString(36).slice(2, 10); const s = JSON.stringify(d); if (this.FAST[d.t]) this.srv.find(m => m.ok)?.pub(s); else for (const m of this.srv) m.pub(s); },
+  got(s) {
+    let d; try { d = JSON.parse(s); } catch { return; } if (!this.live || !d || typeof d !== 'object' || typeof d.from !== 'string' || !/^[a-z2-7]{8}$/.test(d.from) || d.from === this.id) return; const now = performance.now(); let p = this.peers.get(d.from);
+    if (d.t === 'bye') { if (p && (!d.w || now - p.seen > 1200)) { this.peers.delete(d.from); this.on.bye(d); } return; }
+    if (!p) { if (this.peers.size > 40) return; this.peers.set(d.from, p = { seen: now, born: now, q: 60 }); } p.q = Math.min(60, p.q + (now - p.seen) * .045); if (p.q < 1) return; p.q--; p.seen = now; if (d.t === 'cfg' && Number.isFinite(d.a)) p.born = Math.min(now, now - d.a * 1000);
+    if (d.n) { const k = d.from + d.n; if (this.seen.has(k)) return; this.seen.add(k); if (this.seen.size > 600) this.seen.delete(this.seen.values().next().value); } const f = this.on[d.t]; if (f) f(d);
+  },
+  // co sekundę: kto zamilkł, ten wypada
+  sweep() { const now = performance.now(); for (const [id, p] of this.peers) if (now - p.seen > 9000) { this.peers.delete(id); this.on.bye({ from: id }); } },
+  close() { if (this.live) this.send({ t: 'bye' }); const s = this.srv; this.srv = []; setTimeout(() => s.forEach(m => m.close()), 60); s.forEach(m => m.want = false); this.live = false; this.peers.clear(); this.code = ''; }
+};
+setInterval(() => { for (const m of Net.srv) m.ping(); }, 25000); setInterval(() => { if (Net.live && !document.hidden) Net.sweep(); }, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Net.live) { const n = performance.now(); for (const p of Net.peers.values()) p.seen = Math.max(p.seen, n - 4000); for (const m of Net.srv) m.check(); Net.hello(); } });
+addEventListener('pagehide', () => { if (Net.live) Net.send({ t: 'bye' }); }); addEventListener('pageshow', e => { if (e.persisted && Net.live) for (const m of Net.srv) m.check(); });
+// stara wersja z pamięci przeglądarki nie zobaczy graczy z nowej, więc odświeża się sama
+if (location.protocol === 'https:') (async () => { try { const my = document.querySelector('script[src*="net.js"]').src.split('v=')[1], h = await (await fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' })).text(), v = (h.match(/net\.js\?v=(\d+)/) || [])[1]; if (v && +v > +my && !location.search.includes('u=' + v)) location.replace(location.pathname + '?u=' + v + location.hash); } catch { } })();
