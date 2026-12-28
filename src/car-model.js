@@ -30,8 +30,8 @@ const CarModel = {
   },
   shared() { if (this.M) return this.M; const S = (color, roughness, metalness = 0, o = {}) => new T.MeshStandardMaterial({ color, roughness, metalness, ...o }); return this.M = { black: S(0x0c0c0d, .6), rim: S(0x101012, .5), int: Gfx.grain(S(0x17181a, .72)), alu: S(0xa2a6aa, .3, .95), steel: S(0x202226, .4, .7), glove: Gfx.grain(S(0x201d1b, .58)), sleeve: S(0x39414e, .95, 0, { map: Gfx.tex.denD, normalMap: Gfx.tex.denN, normalScale: new T.Vector2(1.6, 1.6) }), red: S(0x8e1418, .6), head: S(0x3c3d40, 1, 0, { side: T.DoubleSide }), needle: new T.MeshBasicMaterial({ color: 0xff3a10 }) }; },
   paint(col, lvl, wb, rust) {
-    const mat = col === 0x0c0d0f, m = new T.MeshPhysicalMaterial({ color: col, roughness: mat ? .62 : .34, metalness: [0x8f9496, 0x0d3590, 0x32185f].includes(col) ? .5 : .05, clearcoat: mat ? .12 : 1, clearcoatRoughness: .08, side: T.DoubleSide });
-    m.userData.u = { uDirt: { value: [.22, .7, .95][lvl] }, uSnow: { value: [.0, .55, .8][lvl] }, uRust: { value: [0, .8, 1.4][lvl] }, uOdd: { value: lvl === 2 ? 1 : 0 }, uWb: { value: wb / 2 }, tRust: { value: rust } };
+    const mat = col === 0x0c0d0f, m = new T.MeshPhysicalMaterial({ color: col, roughness: mat ? .55 : .30, metalness: mat ? 0 : [0x8f9496, 0x0d3590, 0x32185f].includes(col) ? .75 : .15, clearcoat: mat ? .12 : 1, clearcoatRoughness: .025, ior: 1.6, side: T.DoubleSide });
+    m.userData.u = { uDirt: { value: [.10, .5, .9][lvl] }, uSnow: { value: [.0, .42, .8][lvl] }, uRust: { value: [0, .8, 1.4][lvl] }, uOdd: { value: lvl === 2 ? 1 : 0 }, uWb: { value: wb / 2 }, tRust: { value: rust } };
     m.onBeforeCompile = s => { Object.assign(s.uniforms, m.userData.u); s.vertexShader = 'varying vec3 vO;varying vec3 vON;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;vON=normal;');
       s.fragmentShader = `varying vec3 vO;varying vec3 vON;uniform float uDirt,uSnow,uRust,uOdd,uWb;uniform sampler2D tRust;float gMt;
 float h31(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -40,7 +40,7 @@ float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h
 vec3 op=vO+20.;float na=n3(op*3.),nb=n3(op*14.),nc=n3(op*vec3(9.,60.,60.));
 if(uOdd>.5&&vO.z>.0&&vO.x<.72&&vO.x>-.52&&vO.y<.90)diffuseColor.rgb=vec3(.19,.025,.02);
 if(uOdd>.5&&vO.x>.92&&vON.y>.55)diffuseColor.rgb=vec3(.012);
-float dt=clamp(uDirt*(smoothstep(.95,.2,vO.y)*.95+smoothstep(-1.7,-2.3,vO.x)*.4)*(.5+.5*na+.35*(nb-.5)),0.,.9);
+float dt=clamp(uDirt*(smoothstep(.62,.16,vO.y)*1.15+smoothstep(.95,.3,vO.y)*.18+smoothstep(-1.7,-2.3,vO.x)*.14)*(.45+.6*na+.5*(nb-.5)+.25*(nc-.5)),0.,.9);
 float ad=min(abs(length(vec2(abs(vO.x)-uWb,vO.y-.32))-.36),abs(vO.y-.2));
 float rs=uRust*smoothstep(.14,.0,ad-.1*(na-.4))*smoothstep(.4,.62,nb*.6+na*.5)*step(vO.y,.74);
 float sw=uSnow*smoothstep(.86,.985,vON.y)*smoothstep(.42,.95,n3(op*vec3(.9,1.,1.4))*.5+n3(op*vec3(3.1,1.,3.7))*.25+.18+(vO.y-1.1)*.55)*.9;
