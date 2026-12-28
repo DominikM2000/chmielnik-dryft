@@ -8,6 +8,8 @@ const ENGINES = {
   s85: { name: '5.0 V10 (M5 S85 swap)', short: 'V10', cyl: 10, idle: 900, red: 8250, tq: [[900, 280], [2500, 400], [4500, 490], [6100, 520], [7500, 480], [8250, 420]], turbo: 0, I: .15, hp: 507, pops: .5, snd: { bank: 2, f: [[140, .7, 5], [390, 1, 6], [900, .9, 6], [1900, .55, 5]], pipe: .008, g: .5, noise: .22, drive: 1.9, width: .75, uneven: .12 } },
   m57: { name: '3.0 diesel, wirus (330d M57)', short: '30d', cyl: 6, idle: 700, red: 4900, tq: [[700, 220], [1400, 480], [2000, 620], [3000, 600], [4000, 470], [4900, 280]], turbo: 1.2, spool: 2.6, I: .24, hp: 270, pops: 0, diesel: 1, snd: { bank: 0, f: [[70, 1.1, 5], [160, .8, 5], [900, .5, 4], [2300, .55, 5]], pipe: .012, g: .35, noise: .55, drive: 1.7, width: .55, uneven: .14 } }
 };
+// wszystkie po wirusie: +22% momentu i mocy, żwawsze wkręcanie i szybsza turbina
+for (const k in ENGINES) { const e = ENGINES[k]; e.hp = Math.round(e.hp * 1.22 / 5) * 5; e.tq = e.tq.map(([a, b]) => [a, Math.round(b * 1.22)]); e.I *= .82; if (e.spool) e.spool *= 1.7; }
 const CARS = {
   e36: { name: 'E36 coupe', gen: 'Seria 3, 1992–1999', mass: 1330, wb: 2.69, tr: 1.53, front: .78, rear: .97, w: .87, wf: .50, eng: 'm52' },
   e46: { name: 'E46 M3', gen: 'Seria 3, 2000–2006', mass: 1495, wb: 2.731, tr: 1.46, front: .78, rear: .98, w: .89, wf: .505, eng: 's54' },
@@ -61,13 +63,13 @@ class Car {
       return m;
     });
     const e = 1.2, gx = (World.ground(this.x + e, this.z) - World.ground(this.x - e, this.z)) / (2 * e), gz = (World.ground(this.x, this.z + e) - World.ground(this.x, this.z - e)) / (2 * e); this.gx = clamp(gx, -.6, .6); this.gz = clamp(gz, -.6, .6);
-    this.acc = Math.min(this.acc + dt, .1); this.hitForce = 0; while (this.acc >= DT) { this.acc -= DT; this.step(DT, inp); if (this.tum) { this.acc = 0; break; } }
+    this.acc = Math.min(this.acc + dt, .1); this.hitForce = 0; while (this.acc >= DT) { this.acc -= DT; this.step(DT, inp, env); if (this.tum) { this.acc = 0; break; } }
     this.heat(dt); this.collide();
   }
-  step(dt, inp) {
+  step(dt, inp, env) {
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw), u = this.vx * c - this.vz * s, w = this.vx * s + this.vz * c, L = this.a + this.b, g = 9.81, e = this.eng;
     // silnik
-    const rpm = this.rpm; if (rpm > e.red) { if (this.cut <= 0) this.limHits++; this.cut = .055; } this.cut -= dt; let thr = this.cut > 0 || this.shiftT > 0 || this.dead ? 0 : this.thr; const H = inp.help || 0, bt = Math.atan2(w, Math.max(Math.abs(u), 2)); if (inp.hb > .3 || inp.clutch > .3) this.kick = 1.6; else this.kick = Math.max(0, (this.kick || 0) - dt); if (H && G0(this)) { const want = Math.max(sstep(.12, .35, Math.abs(bt)), this.kick > 0 ? 1 : 0, u < 7 ? sstep(.6, 1, Math.abs(inp.steer)) : 0), al = lerp(1.1 + Math.abs(u) * .06, 7.5, want), sl = Math.abs((this.w[2] + this.w[3]) / 2 * TR) - Math.abs(u); thr *= lerp(1, clamp(1 - (sl - al) / 2.5, .06, 1), H); } if (this.limp) thr = rpm > 3200 ? 0 : thr * .5; if (this.hp < 85) { const q = this.wear; thr *= 1 - .85 * q; if (this.hp < 50) { if (this.mis > 0) { this.mis -= dt; thr = 0; } else if (Math.random() < dt * (50 - this.hp) * .16) this.mis = .05 + Math.random() * .12; } }
+    const rpm = this.rpm; if (rpm > e.red) { if (this.cut <= 0) this.limHits++; this.cut = .055; } this.cut -= dt; let thr = this.cut > 0 || this.shiftT > 0 || this.dead ? 0 : this.thr; const H = inp.help || 0, bt = Math.atan2(w, Math.max(Math.abs(u), 2)); if (inp.hb > .3 || inp.clutch > .3) this.kick = 1.6; else this.kick = Math.max(0, (this.kick || 0) - dt); if (H && G0(this)) { const want = Math.max(sstep(.12, .35, Math.abs(bt)), this.kick > 0 ? 1 : 0, u < 7 ? sstep(.6, 1, Math.abs(inp.steer)) : 0), al = lerp(2.2 + Math.abs(u) * .1, 8.6, want), sl = Math.abs((this.w[2] + this.w[3]) / 2 * TR) - Math.abs(u); thr *= lerp(1, clamp(1 - (sl - al) / 4, .15, 1), H); } if (this.limp) thr = rpm > 3200 ? 0 : thr * .5; if (this.hp < 85) { const q = this.wear; thr *= 1 - .85 * q; if (this.hp < 50) { if (this.mis > 0) { this.mis -= dt; thr = 0; } else if (Math.random() < dt * (50 - this.hp) * .16) this.mis = .05 + Math.random() * .12; } }
     if (e.turbo) { const tg = thr * sstep(1300, 3200, rpm); this.boost += (tg - this.boost) * dt * (tg > this.boost ? e.spool : 7); }
     const bf = e.turbo ? .5 + .5 * this.boost : 1; let Te = this.torqueAt(rpm) * bf * thr - (14 + rpm * .0075) * (1 - thr * .7); if (this.dead) Te = -40 - rpm * .02; else if (rpm < e.idle) Te += Math.min((e.idle - rpm) * .6, inp.autoCl || this.auto ? 400 : 75); 
     // sprzęgło + skrzynia
@@ -93,7 +95,8 @@ class Car {
       const drop = mu > .6 ? .74 : .86, f = S < 1 ? S * (2 - S) : drop + (1 - drop) / (1 + (S - 1) * .55), Ft = mu * N * f, q = S > 1e-5 ? Ft / S : 0;
       let Fx = q * sx / sxp, Fy = q * sy / syp; this.slip[i] = Math.hypot(R - vx, vy) * (S > .7 ? 1 : S / .7 * .5);
       if (inp.abs && this.brk > .05) { const lock = sx < -.16 && Math.abs(vx) > 1.5; this.absF[i] = clamp(this.absF[i] + (lock ? -dt * 22 : dt * 7), .08, 1); if (lock && front) this.absOn = .2; } else this.absF[i] = 1;
-      fx[i] = Fx; fk[i] = (q / sxp) * TR * TR / den;
+      const kx = !front && this.brk < .05 && this.hbk < .1 && Fx * Tw > 0 ? 1 + (env.mu > .7 ? .15 : .38 + .5 * clamp((e.hp - 230) / 450, 0, 1)) * (1 - sstep(.12, .4, Math.abs(bt))) : 1; Fx *= kx; // napęd wgryza się w śnieg: moc idzie w przód, trzymanie boczne bez zmian
+      fx[i] = Fx; fk[i] = kx * (q / sxp) * TR * TR / den;
       const o = this.sinfo[i]; let rr = .013 * N; const on = F[i] > 50; if (o.d > .1 && on) rr += 170 + 13 * Math.min(o.d, 2) * Math.abs(vl); const dig = this.canRoll && on && o.d > .5 ? sstep(7.5, 11, Math.abs(vr)) * 1.3 * N : 0; const rf = -clamp(vl * 400, -rr, rr); 
       const lx = Fx * cd + Fy * sd + rf, lz = -Fx * sd + Fy * cd - (o.d > .1 && on ? clamp(vr * 160, -1800, 1800) + Math.sign(vr) * dig : 0);
       FX += lx; FZ += lz; MZ += pz * lx - px * lz;

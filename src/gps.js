@@ -28,13 +28,13 @@ const Gps = {
   // --- telefon
   open: false, sel: null,
   toggle() { this.show(!this.open); }, show(on) { this.open = on; this.sel = null; $('phone').classList.toggle('up', !!(on || this.ask)); this.list(); },
-  btn(par, t, cls, f) { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.textContent = t; b.className = cls; b.onclick = e => { e.stopPropagation(); f(); }; par.append(b); return b; },
+  btn(par, t, cls, f) { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.textContent = TOUCH ? t.replace(/ \([^)]*\)$/, '') : t; b.className = cls; b.onclick = e => { e.stopPropagation(); f(); }; par.append(b); return b; },
   list() {
-    const p = $('phb'); p.replaceChildren(); const el = (t, x, c, q = p) => { const e = document.createElement(t); e.textContent = x; if (c) e.className = c; q.append(e); return e; };
+    const p = $('phb'); p.replaceChildren(); if (TOUCH && this.open) setTimeout(() => { if (this.open && !this.ask) this.btn(p, 'Zamknij', 'no', () => this.show(false)); }); const el = (t, x, c, q = p) => { const e = document.createElement(t); e.textContent = x; if (c) e.className = c; q.append(e); return e; };
     if (this.ask) { const o = others.get(this.ask.id); if (!o) { this.ask = null; return this.show(this.open); } el('h3', o.cfg.nick); el('p', this.ask.h ? 'siedzi w rowie i prosi o wyciągnięcie na linie. Jedziesz?' : 'udostępnia Ci lokalizację. Jedziesz?'); el('p', this.km(Math.hypot(o.car.x - me.x, o.car.z - me.z)) + ' stąd', 'dim'); this.btn(p, `Akceptuj (${keyName(keys.yes)})`, 'ok', () => this.answer(true)); this.btn(p, `Odrzuć (${keyName(keys.no)})`, 'no', () => this.answer(false)); return; }
-    el('h3', 'Ekipa'); if (!others.size) { el('p', 'Nie ma tu jeszcze nikogo. Stwórz pokój w menu (Esc) i podaj kolegom kod.', 'dim'); return; }
+    el('h3', 'Ekipa'); if (!others.size) { el('p', 'Nie ma tu jeszcze nikogo. Stwórz pokój w menu' + (TOUCH ? '' : ' (Esc)') + ' i podaj kolegom kod.', 'dim'); return; }
     for (const [id, o] of others) { const r = document.createElement('div'); r.className = 'row' + (this.sel === id ? ' on' : ''); r.dataset.id = id; el('b', o.cfg.nick, '', r); el('span', this.km(Math.hypot(o.car.x - me.x, o.car.z - me.z)), 'dim', r); r.onclick = r.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); this.sel = this.sel === id ? null : id; this.list(); }; p.append(r); if (this.sel === id) this.btn(p, 'Udostępnij lokalizację', 'ok', () => this.share(id)), this.btn(p, 'Wyciągnij mnie z rowu', 'sos', () => this.share(id, 1)); }
-    if (this.to !== null) this.btn(p, 'Zakończ trasę', 'no', () => this.stop()); else el('p', 'Kliknij gracza prawym, żeby wysłać mu lokalizację albo poprosić o wyciągnięcie z rowu.', 'dim');
+    if (this.to !== null) this.btn(p, 'Zakończ trasę', 'no', () => this.stop()); else el('p', (TOUCH ? 'Dotknij gracza' : 'Kliknij gracza prawym') + ', żeby wysłać mu lokalizację albo poprosić o wyciągnięcie z rowu.', 'dim');
   },
   share(id, h) { Net.send({ t: 'loc', b: id, h: h ? 1 : 0 }); UI.toast((h ? 'Prośba o wyciągnięcie i lokalizacja wysłane do: ' : 'Lokalizacja wysłana do: ') + others.get(id).cfg.nick); this.show(false); },
   got(d) { if (d.b !== Net.id || !others.has(d.from) || (this.ask && this.ask.id !== d.from)) return; this.ask = { id: d.from, h: !!d.h, end: performance.now() + 30000 }; if (Snd.ac) Snd.gong(); this.show(this.open); },
