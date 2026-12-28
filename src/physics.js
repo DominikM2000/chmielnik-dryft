@@ -32,9 +32,10 @@ class Car {
   get speed() { return Math.hypot(this.vx, this.vz); }
   local() { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return { u: this.vx * c - this.vz * s, w: this.vx * s + this.vz * c }; }
   shift(d) { const g = clamp(this.gear + d, -1, 6); if (g < 0 && this.vx * Math.cos(this.yaw) - this.vz * Math.sin(this.yaw) > 3) return; if (g !== this.gear && this.shiftT <= 0) { this.gear = g; this.shiftT = .16; this.shifted = 1; } }
-  place(x, z, yaw) { this.x = x; this.z = z; this.yaw = yaw; this.vx = this.vz = this.r = 0; this.w.fill(0); this.gear = 1; this.y = World.ground(x, z); this.vy = this.vp = this.vr = this.pitch = this.roll = 0; this.wyS = null; this.we = 90; this.dead = this.wreck; }
+  place(x, z, yaw) { this.x = x; this.z = z; this.yaw = yaw; this.vx = this.vz = this.r = 0; this.w.fill(0); this.gear = 1; this.y = World.ground(x, z); this.vy = this.vp = this.vr = this.pitch = this.roll = 0; this.wyS = null; this.we = 90; this.dead = this.wreck; this.tum = null; this.flipped = false; this.airT = 0; }
 
   update(dt, inp, env) {
+    if (this.tum) { this.tumble(dt, inp); this.heat(dt); this.collide(); return; } this.canRoll = inp.roll !== false;
     // wejście: thr, brk, hb, clutch, steer(-1..1), assist
     const L = this.local(), sp = this.speed; const maxA = (this.cfg.angle || 52) * Math.PI / 180;
     // samoprostowanie kół (kąt wyprzedzenia sworznia) — kierownica sama ucieka w kontrę
@@ -60,7 +61,7 @@ class Car {
       return m;
     });
     const e = 1.2, gx = (World.ground(this.x + e, this.z) - World.ground(this.x - e, this.z)) / (2 * e), gz = (World.ground(this.x, this.z + e) - World.ground(this.x, this.z - e)) / (2 * e); this.gx = clamp(gx, -.6, .6); this.gz = clamp(gz, -.6, .6);
-    this.acc = Math.min(this.acc + dt, .1); this.hitForce = 0; while (this.acc >= DT) { this.acc -= DT; this.step(DT, inp); }
+    this.acc = Math.min(this.acc + dt, .1); this.hitForce = 0; while (this.acc >= DT) { this.acc -= DT; this.step(DT, inp); if (this.tum) { this.acc = 0; break; } }
     this.heat(dt); this.collide();
   }
   step(dt, inp) {
@@ -81,6 +82,7 @@ class Car {
     for (const ax of [0, 1]) { const q = this.arb[ax] * (this.comp[ax * 2] - this.comp[ax * 2 + 1]); F[ax * 2] += q; F[ax * 2 + 1] -= q; }
     let SF = 0, SP = 0, SR = 0; for (let i = 0; i < 4; i++) { F[i] = clamp(F[i], 0, 26000); SF += F[i]; SP += F[i] * this.wp[i][0]; SR -= F[i] * this.wp[i][1]; }
     this.vy += (SF / this.m - g) * dt; this.y += this.vy * dt; this.vp += (SP + this.FX * this.hcg) / this.Ip * dt; this.pitch += this.vp * dt; this.vr += (SR - this.FZ * this.hcg) / this.Ir * dt; this.roll += this.vr * dt; this.pitch = clamp(this.pitch, -.6, .6); this.roll = clamp(this.roll, -.6, .6);
+    { const S = this.wyS, q = this.wp, gr = -(S[1] + S[3] - S[0] - S[2]) / 2 / (q[1][1] - q[0][1]); this.airT = SF < 60 ? (this.airT || 0) + dt : 0; this.cf = Math.min(1, SF / (this.m * g)); if (this.canRoll && (Math.abs(this.roll - gr) > .38 || this.airT > .22)) { this.startTumble(); return; } }
     let FX = 0, FZ = 0, MZ = 0; const brkF = this.brk * 3000, brkR0 = this.brk * 1300;
     const vden = [], fx = [], fk = [];
     for (let i = 0; i < 4; i++) {
@@ -92,8 +94,8 @@ class Car {
       let Fx = q * sx / sxp, Fy = q * sy / syp; this.slip[i] = Math.hypot(R - vx, vy) * (S > .7 ? 1 : S / .7 * .5);
       if (inp.abs && this.brk > .05) { const lock = sx < -.16 && Math.abs(vx) > 1.5; this.absF[i] = clamp(this.absF[i] + (lock ? -dt * 22 : dt * 7), .08, 1); if (lock && front) this.absOn = .2; } else this.absF[i] = 1;
       fx[i] = Fx; fk[i] = (q / sxp) * TR * TR / den;
-      const o = this.sinfo[i]; let rr = .013 * N; if (o.d > .1) rr += 260 + 170 * Math.min(o.d, 2) * Math.abs(vl); const rf = -clamp(vl * 400, -rr, rr); 
-      const lx = Fx * cd + Fy * sd + rf, lz = -Fx * sd + Fy * cd - (o.d > .1 ? clamp(vr * 160, -1800, 1800) : 0);
+      const o = this.sinfo[i]; let rr = .013 * N; const on = F[i] > 50; if (o.d > .1 && on) rr += 260 + 170 * Math.min(o.d, 2) * Math.abs(vl); const dig = this.canRoll && on && o.d > .5 ? sstep(7.5, 11, Math.abs(vr)) * 1.3 * N : 0; const rf = -clamp(vl * 400, -rr, rr); 
+      const lx = Fx * cd + Fy * sd + rf, lz = -Fx * sd + Fy * cd - (o.d > .1 && on ? clamp(vr * 160, -1800, 1800) + Math.sign(vr) * dig : 0);
       FX += lx; FZ += lz; MZ += pz * lx - px * lz;
     }
     // koła
@@ -103,15 +105,37 @@ class Car {
     else { let tb = 0; const dw = this.w[2] - this.w[3]; if (this.cfg.diff === 'lsd') { const mx = 90 + .4 * Math.abs(Tw); tb = clamp(dw * 90, -mx, mx); } else tb = clamp(dw * 10, -25, 25); spin(2, Tw / 2 - tb, brkR / 2, Iw + .5); spin(3, Tw / 2 + tb, brkR / 2, Iw + .5); }
     // nadwozie
     FX -= .42 * u * Math.abs(u); FZ -= 1.2 * w * Math.abs(w); this.FX = FX; this.FZ = FZ; if (this.ext) { FX += this.ext.fx * c - this.ext.fz * s; FZ += this.ext.fx * s + this.ext.fz * c; MZ += this.ext.m; } const aX = FX / this.m, aZ = FZ / this.m; const k = Math.min(1, dt * 14); this.ax += (aX - this.ax) * k; this.ay += (aZ - this.ay) * k;
-    this.vx += (aX * c + aZ * s - g * this.gx) * dt; this.vz += (-aX * s + aZ * c - g * this.gz) * dt; this.r += MZ / this.Iz * dt; this.r *= 1 - .12 * dt; if (H && this.speed > 3 && u > -1) { const ab = Math.abs(bt), out = this.r * bt > 0; if (out && ab > .45) this.r -= Math.sign(bt) * Math.min(Math.abs(this.r), (ab - .45) * 9 * H * dt); if (ab < .3 && this.kick <= 0 && inp.steer * this.r <= 0) this.r *= 1 - 1.6 * H * dt; }
+    this.vx += (aX * c + aZ * s - g * this.gx * this.cf) * dt; this.vz += (-aX * s + aZ * c - g * this.gz * this.cf) * dt; this.r += MZ / this.Iz * dt; this.r *= 1 - .12 * dt; if (H && this.speed > 3 && u > -1) { const ab = Math.abs(bt), out = this.r * bt > 0; if (out && ab > .45) this.r -= Math.sign(bt) * Math.min(Math.abs(this.r), (ab - .45) * 9 * H * dt); if (ab < .3 && this.kick <= 0 && inp.steer * this.r <= 0) this.r *= 1 - 1.6 * H * dt; }
     // postój: nie ślizgaj się w nieskończoność
     if (this.speed < .25 && this.thr < .05 && Math.abs(this.w[2]) < 1) { const q = Math.exp(-dt * 12); this.vx *= q; this.vz *= q; this.r *= q; }
     this.x += this.vx * dt; this.z += this.vz * dt; this.yaw += this.r * dt;
   }
+  // auto oderwane od ziemi albo przewracające się: pełna bryła 3D (środek masy, obrót, punkty styku)
+  startTumble(kick = 0) {
+    const e = new THREE.Euler(this.roll, this.yaw, this.pitch, 'YZX'), q = new THREE.Quaternion().setFromEuler(e), W = new THREE.Vector3(this.vr + kick, 0, this.vp).applyQuaternion(q); W.y += this.r; this.tum = { q, W, v: new THREE.Vector3(this.vx, this.vy, this.vz), t: 0, still: 0, rot: 0 }; this.flipped = false;
+  }
+  tumble(dt, inp) {
+    const T3 = this.tum, S = this.spec, V = THREE.Vector3, q = T3.q, W = T3.W, v = T3.v, h = .52, m = this.m, t = S.tr / 2, f = S.wb / 2 + S.front, b = -(S.wb / 2 + S.rear), w = S.w - .04, up = new V(0, 1, 0).applyQuaternion(q), p = new V(this.x, this.y, this.z).addScaledVector(up, h), qi = new THREE.Quaternion(), r = new V(), vp = new V(), Fv = new V(), n = new V(), tq = new V(), A = new V(), dq = new THREE.Quaternion();
+    const pts = this._pts || (this._pts = [...this.wp.map(a => [a[0], 0, a[1], 1]), ...[f, b].flatMap(x => [[x, .28, w * .8, 0], [x, .28, -w * .8, 0], [x - Math.sign(x) * .15, .78, w * .8, 0], [x - Math.sign(x) * .15, .78, -w * .8, 0]]), ...[-1, 1].flatMap(s => [[.35, 1.33, s * .54, 0], [-.95, 1.33, s * .54, 0], [.7, .62, s * w, 0], [-.9, .62, s * w, 0], [.9, .95, s * .7, 0]])]);
+    v.x = this.vx; v.z = this.vz; this.hitForce = 0; const N = Math.max(1, Math.min(24, Math.ceil(dt / DT))), d = dt / N; let wh = 0, body = 0;
+    for (let k = 0; k < N; k++) {
+      const e = .8; n.set(World.ground(p.x - e, p.z) - World.ground(p.x + e, p.z), 2 * e, World.ground(p.x, p.z - e) - World.ground(p.x, p.z + e)).normalize(); Fv.set(0, -9.81 * m, 0); tq.set(0, 0, 0); if (this.ext) { Fv.x += this.ext.fx; Fv.z += this.ext.fz; } wh = 0; body = 0; const fw = A.set(1, 0, 0).applyQuaternion(q).clone();
+      for (const a of pts) {
+        r.set(a[0], a[1] - h, a[2]).applyQuaternion(q); const pen = (World.ground(p.x + r.x, p.z + r.z) - p.y - r.y) * n.y; if (pen <= 0) continue; vp.crossVectors(W, r).add(v); const vn = vp.dot(n), wheel = a[3]; if (wheel) wh++; else { body++; if (-vn > 2.2 && -vn * .75 > this.hitForce) { this.hitForce = -vn * .75; this.hitX = p.x + r.x; this.hitZ = p.z + r.z; } }
+        const Fn = clamp(pen * (wheel ? 70000 : 110000) - vn * (wheel ? 5200 : 6500), 0, m * 90); vp.addScaledVector(n, -vn); const mu = wheel ? .8 : .42; if (wheel) { const l = vp.dot(fw) * (1 - Math.max(inp.brk, inp.hb, .06)); vp.addScaledVector(fw, -l); } const s = vp.length(), Ff = Math.min(mu * Fn, s * m * .25 / d * .1); A.copy(n).multiplyScalar(Fn); if (s > 1e-4) A.addScaledVector(vp, -Ff / s); Fv.add(A); tq.add(r.clone().cross(A));
+      }
+      v.addScaledVector(Fv, d / m); v.multiplyScalar(1 - .02 * d); p.addScaledVector(v, d);
+      qi.copy(q).invert(); tq.applyQuaternion(qi); tq.set(tq.x / (m * .42), tq.y / (m * 1.6), tq.z / (m * 1.45)).applyQuaternion(q); W.addScaledVector(tq, d); W.multiplyScalar(1 - (body ? 1.1 : .12) * d); const wl = W.length(); if (wl > 9) W.multiplyScalar(9 / wl); if (wl > 1e-5) q.premultiply(dq.setFromAxisAngle(A.copy(W).normalize(), Math.min(wl, 9) * d)).normalize(); T3.rot += Math.abs(W.dot(A.set(1, 0, 0).applyQuaternion(q))) * d;
+    }
+    up.set(0, 1, 0).applyQuaternion(q); T3.t += dt; const E = new THREE.Euler().setFromQuaternion(q, 'YZX'); this.x = p.x - up.x * h; this.y = p.y - up.y * h; this.z = p.z - up.z * h; this.vx = v.x; this.vz = v.z; this.vy = v.y; while (E.y - this.yaw > Math.PI) E.y -= 2 * Math.PI; while (E.y - this.yaw < -Math.PI) E.y += 2 * Math.PI; this.yaw = E.y; this.pitch = E.z; this.roll = E.x; this.r = W.y; this.vr = this.vp = 0; this.ax = this.ay = 0; this.brk = inp.brk; this.hbk = inp.hb; this.thr = this.dead ? 0 : inp.thr;
+    const red = this.eng.red / 9.55, idle = this.eng.idle / 9.55; this.shiftT -= dt; this.we += ((this.dead ? 0 : lerp(idle, red, inp.thr)) - this.we) * Math.min(1, dt * 5); for (let i = 0; i < 4; i++) { this.w[i] *= 1 - Math.min(1, dt * (i > 1 ? .4 : .8)); this.comp[i] = wh ? 0 : -.11; this.slip[i] = 0; const [a, z] = this.wp[i], c = Math.cos(this.yaw), s = Math.sin(this.yaw), o = this.sinfo[i], X = this.x + a * c + z * s, Z = this.z - a * s + z * c; World.info(X, Z, o); o.x = X; o.z = Z; this.wy[i] = o.y; }
+    const al = up.dot(n), sp = v.length(); if (wh >= 3 && al > .93 && Math.hypot(W.x, W.z) < 1.6 && T3.t > .12) { this.rolled = T3.rot; this.tum = null; this.wyS = null; this.airT = 0; const fwd = this.vx * Math.cos(this.yaw) - this.vz * Math.sin(this.yaw); this.w.fill(fwd / TR); return; }
+    T3.still = sp < .5 && W.length() < .4 ? T3.still + dt : 0; if (T3.still > .6 && !this.flipped) { this.flipped = true; this.rolled = T3.rot; } if (T3.still > .3) { v.multiplyScalar(.8); W.multiplyScalar(.8); this.vx = v.x; this.vz = v.z; }
+  }
   impulse(px, pz, nx, nz, dp, rest, ovx = 0, ovz = 0, share = 1) {
     this.x += nx * dp * share; this.z += nz * dp * share; const rx = px - this.x, rz = pz - this.z, vx = this.vx + this.r * rz - ovx, vz = this.vz - this.r * rx - ovz, vn = vx * nx + vz * nz; if (vn >= 0) return 0;
     const rn = rz * nx - rx * nz, im = 1 / this.m, k = im + rn * rn / this.Iz, j = -(1 + rest) * vn / k * share; const tx = -nz, tz = nx, vt = vx * tx + vz * tz, rt = rz * tx - rx * tz, jt = clamp(-vt / (im + rt * rt / this.Iz) * share, -.3 * j, .3 * j);
-    this.vx += (nx * j + tx * jt) * im; this.vz += (nz * j + tz * jt) * im; this.r += (rn * j + rt * jt) / this.Iz; const f = -vn; if (f > this.hitForce) { this.hitForce = f; this.hitX = px; this.hitZ = pz; } return f;
+    this.vx += (nx * j + tx * jt) * im; this.vz += (nz * j + tz * jt) * im; this.r += (rn * j + rt * jt) / this.Iz; const f = -vn; if (f > this.hitForce) { this.hitForce = f; this.hitX = px; this.hitZ = pz; } if (this.canRoll && !this.tum && f > 8.5) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw), side = nx * s + nz * c; if (Math.abs(side) > .6) { this.vy = Math.min(f * .16, 2.4); this.startTumble(-Math.sign(side) * Math.min(f * .28, 4.2)); } } else if (this.tum) this.tum.v.set(this.vx, this.tum.v.y, this.vz); return f;
   }
   circlesW() { const S = this.spec, c = Math.cos(this.yaw), s = Math.sin(this.yaw), l = S.wb / 2 + S.front - S.w, l2 = -(S.wb / 2 + S.rear - S.w); return [l, (l + l2) / 2 + .7, (l + l2) / 2 - .7, l2].map(p => [this.x + p * c, this.z - p * s]); }
   collide() { const r = this.spec.w; for (const [x, z] of this.circlesW()) { const h = World.hit(x, z, r); if (h) this.impulse(x - h.nx * r, z - h.nz * r, h.nx, h.nz, h.depth, .22); } }

@@ -1,3 +1,4 @@
+const UPV = new THREE.Vector3(0, 1, 0);
 // AUTA: wczytanie modeli GLB, podział na nadwozie/koła, lakier „gruz”, zegary wg wersji, kierownica, ręce
 const V3 = (x, y, z) => new T.Vector3(x, y, z);
 const PAINTS = { titan: ['Srebrny', 0x8f9496], blk: ['Czarny mat', 0x0c0d0f], red: ['Czerwony', 0x8a0d10], blue: ['Niebieski', 0x0d3590], white: ['Biały', 0xd2d5d5], green: ['Zielony', 0x0f3326], yellow: ['Żółty', 0xc98f06], purple: ['Fiolet', 0x32185f] };
@@ -116,8 +117,8 @@ gMt=max(dt,max(rs,sw));if(!gl_FrontFacing){diffuseColor.rgb=vec3(.035);gMt=1.;}`
     I.gt.needsUpdate = true;
   },
   update(m, car, dt, cockpit, o = {}) {
-    for (let i = 0; i < 4; i++) { const w = m.wheels[i]; w.rotation.y = i < 2 ? car.steer : 0; w.userData.sp.rotation.z -= car.w[i] * dt; w.position.y = w.userData.y + clamp(car.comp ? car.comp[i] : 0, -.09, .09); }
-    m.body.rotation.set(car.roll, 0, car.pitch, 'ZXY'); const I = m.inter; if (!I || !cockpit) return; const st = car.steer * 5, v = I.v, A0 = 2.36, A1 = 7.07, L = (k, t, r) => v[k] += (t - v[k]) * (1 - Math.exp(-dt * r)); I.wheel.rotation.x = -st;
+    for (let i = 0; i < 4; i++) { const w = m.wheels[i]; const c = w.userData.c || (w.userData.c = w.position.clone()); if (!i) m.body.rotation.set(car.roll, 0, car.pitch, 'ZXY'); w.userData.sp.rotation.z -= car.w[i] * dt; w.position.set(c.x, w.userData.y + clamp(car.comp ? car.comp[i] : 0, -.11, .09), c.z).applyQuaternion(m.body.quaternion); w.quaternion.setFromAxisAngle(UPV, i < 2 ? car.steer : 0).premultiply(m.body.quaternion); }
+    const I = m.inter; if (!I || !cockpit) return; const st = car.steer * 5, v = I.v, A0 = 2.36, A1 = 7.07, L = (k, t, r) => v[k] += (t - v[k]) * (1 - Math.exp(-dt * r)); I.wheel.rotation.x = -st;
     // prędkościomierz bierze sygnał z tylnej osi (jak w BMW) – przy buksowaniu wskazuje prędkość kół
     const ws = Math.abs(car.w[2] + car.w[3]) / 2 * TR * 3.6 * 1.03; L('s', ws, I.id === 'e36' ? 5 : 8); L('r', car.rpm, I.id === 'e36' ? 16 : 24); const tc = car.temp; L('t', tc < 75 ? lerp(0, .5, clamp((tc - 20) / 55, 0, 1)) : tc < 112 ? .5 : lerp(.5, 1, clamp((tc - 112) / 16, 0, 1)), 2); L('e', clamp(car.thr * 1.1, 0, 1), 6); v.boot += dt; const sweep = I.id === 'f34' && v.boot < 1.5 ? Math.sin(v.boot / 1.5 * Math.PI) : 0, set = (n, f) => n.rotation.x = lerp(A0, A1, clamp(Math.max(f, sweep), 0, 1.02)); set(I.nS, v.s / 260); set(I.nR, v.r / 1000 / I.maxR); set(I.nF, v.f); set(I.nT, v.t); if (I.nE) I.nE.rotation.x = lerp(2.55, .6, 1 - v.e); this.tell(I, car, o);
     I.tree.rotation.set(clamp(-car.ay * .06, -.7, .7), 0, clamp(-car.ax * .06, -.7, .7));
