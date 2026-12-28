@@ -25,18 +25,21 @@ const Mq = {
 const Top = {
   TOPIC: 'chmielnik-dryft/g10/top' + (location.protocol === 'file:' || /[?&]test\b/.test(location.search) ? '-test' : ''), L: [], uid: '',
   init() { this.uid = store('uid') || ''; if (!/^[a-z0-9]{10}$/.test(this.uid)) store('uid', this.uid = Array.from(crypto.getRandomValues(new Uint8Array(10)), v => (v % 36).toString(36)).join('')); this.merge(store('top')); if (score.best > 0) this.mine(score.best); },
+  // ten sam nick na telefonie i komputerze to jedna osoba: zostaje lepszy wynik
+  key(n) { return n.trim().toLowerCase(); }, one(l) { const S = new Set(); return l.sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1)).filter(e => { const k = this.key(e[1]); return !S.has(k) && S.add(k); }).slice(0, 10); },
   // zwraca true, gdy lista się zmieniła
   merge(a) {
     if (!Array.isArray(a)) return false; const M = new Map(this.L.map(e => [e[0], e])), old = JSON.stringify(this.L);
     for (const e of a.slice(0, 10)) { if (!Array.isArray(e) || !/^[a-z0-9]{10}$/.test(e[0]) || !Number.isInteger(e[2]) || e[2] < 1 || e[2] > 1e7) continue; const n = clean(e[1], 16).trim() || 'Gracz', q = M.get(e[0]); if (!q || e[2] > q[2] || e[2] === q[2] && n > q[1]) M.set(e[0], [e[0], n, e[2]]); }
-    this.L = [...M.values()].sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1)).slice(0, 10); if (JSON.stringify(this.L) === old) return false; store('top', this.L); return true;
+    this.L = this.one([...M.values()]); if (JSON.stringify(this.L) === old) return false; store('top', this.L); return true;
   },
-  got(s) { let a; try { a = JSON.parse(s); } catch { return; } this.merge(a); if (JSON.stringify(a) !== JSON.stringify(this.L)) this.later(600 + Math.random() * 2000); },
+  got(s) { let a; try { a = JSON.parse(s); } catch { return; } this.merge(a); if (Array.isArray(a) && JSON.stringify(this.one(a.filter(e => Array.isArray(e) && typeof e[1] === 'string'))) !== JSON.stringify(this.L)) this.later(600 + Math.random() * 2000); },
   later(ms) { if (this.t) return; this.t = setTimeout(() => { this.t = 0; if (this.L.length) for (const m of Net.srv) m.keep(JSON.stringify(this.L)); }, ms); },
   // mój nowy rekord; zwraca miejsce (1–5) albo 0
-  mine(s) { if (this.merge([[this.uid, cfg.nick || 'Gracz', Math.min(1e7, Math.round(s))]])) this.later(50); const i = this.L.findIndex(e => e[0] === this.uid); return i < 5 ? i + 1 : 0; },
+  mine(s) { if (this.merge([[this.uid, cfg.nick || 'Gracz', Math.min(1e7, Math.round(s))]])) this.later(50); const i = this.L.findIndex(e => this.me(e)); return i < 5 ? i + 1 : 0; },
+  me(e) { return e[0] === this.uid || !!cfg.nick && this.key(e[1]) === this.key(cfg.nick); },
   draw(el) {
-    const R = this.L.slice(0, 5).map((e, i) => [i + 1, e[1], e[2], e[0] === this.uid]); if (score.best > 0 && !R.some(r => r[3])) R.push(['', cfg.nick || 'Ty', score.best, true]); const k = JSON.stringify(R); if (k === this.k) return; this.k = k;
+    const R = this.L.slice(0, 5).map((e, i) => [i + 1, e[1], e[2], this.me(e)]); if (score.best > 0 && !R.some(r => r[3])) R.push(['', cfg.nick || 'Ty', score.best, true]); const k = JSON.stringify(R); if (k === this.k) return; this.k = k;
     const h = document.createElement('small'); h.textContent = 'Top 5 driftów'; const none = document.createElement('small'); none.textContent = 'Jeszcze nikt. Bądź pierwszy!';
     el.replaceChildren(h, ...(R.length ? R.map(r => { const d = document.createElement('div'); if (r[3]) d.className = 'me'; for (const [t, x] of [['b', r[0]], ['span', r[1]], ['em', r[2].toLocaleString('pl')]]) { const n = document.createElement(t); n.textContent = x; d.append(n); } return d; }) : [none]));
   }
