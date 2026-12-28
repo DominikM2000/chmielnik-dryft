@@ -19,7 +19,7 @@ const Snd = {
     const a = this.ac, f = (type, fr, g = 0, Q = .7) => { const n = a.createBiquadFilter(); n.type = type; n.frequency.value = fr; n.gain.value = g; n.Q.value = Q; return n; }, G = v => { const n = a.createGain(); n.gain.value = v; return n; };
     const sum = G(1), sh = a.createWaveShaper(), c = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const v = i / 512 - 1; c[i] = Math.tanh(v * 7 + .5) - Math.tanh(.5); } sh.curve = c; sh.oversample = '2x';
     x.connect(f('highpass', 70)).connect(f('peaking', 1100, 4)).connect(sum); x.connect(f('lowpass', 420)).connect(G(1.6)).connect(sh).connect(f('highpass', 380)).connect(f('lowpass', 2600)).connect(G(.42)).connect(sum);
-    const l = a.createDynamicsCompressor(); l.threshold.value = -9; l.knee.value = 6; l.ratio.value = 14; l.attack.value = .002; l.release.value = .12; sum.connect(l); return l;
+    const l = a.createDynamicsCompressor(); l.threshold.value = -9; l.knee.value = 6; l.ratio.value = 14; l.attack.value = .002; l.release.value = .12; const end = G(.42); sum.connect(l).connect(end); return end;
   },
   // budzenie po Messengerze, rozmowie, blokadzie: iOS zna też stan „interrupted", a czasem zegar stoi mimo „running"
   wake() {
@@ -39,7 +39,7 @@ const Snd = {
   src(buf, loop = true) { const s = this.ac.createBufferSource(); s.buffer = buf; s.loop = loop; return s; },
   voice(id, remote) {
     const a = this.ac, B = this.bank(id), v = { id, remote, n: [], e: ENGINES[id], lt: 0 }, bus = v.bus = a.createGain(), lp = v.lp = a.createBiquadFilter(), bass = v.bass = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 9000; bass.type = 'lowshelf'; bass.frequency.value = 160; bass.gain.value = 0; bus.connect(lp).connect(bass);
-    if (remote) { const p = v.pan = a.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 5; p.rolloffFactor = 1.15; bass.connect(p).connect(this.out); p.connect(this.rev); } else { bass.connect(this.out); v.rs = a.createGain(); v.rs.gain.value = .3; bass.connect(v.rs).connect(this.rev); }
+    if (remote) { const p = v.pan = a.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 8; p.rolloffFactor = 1.15; bass.connect(p).connect(this.out); p.connect(this.rev); } else { bass.connect(this.out); v.rs = a.createGain(); v.rs.gain.value = .3; bass.connect(v.rs).connect(this.rev); }
     const st = a.currentTime + .02; for (const l of B) { const o = {}; for (const k of remote ? ['on'] : ['on', 'off']) { const s = this.src(l[k]), g = a.createGain(); g.gain.value = 0; s.connect(g).connect(bus); s.start(st, Math.random() * l[k].duration); o[k] = { s, g: g.gain }; } v.n.push({ r: l.r, ...o }); }
     const nz = (type, f, Q, to = bass) => { const s = this.src(this.noise), b = a.createBiquadFilter(), g = a.createGain(); b.type = type; b.frequency.value = f; b.Q.value = Q; g.gain.value = 0; s.connect(b).connect(g).connect(to); s.start(st, Math.random()); return { f: b.frequency, g: g.gain, s }; };
     v.snow = nz('bandpass', 700, .7); v.sq = nz('bandpass', 1500, 9); if (!remote) { v.wind = nz('lowpass', 500, .5, this.out); v.road = nz('lowpass', 180, .8, this.out); v.ind = nz('bandpass', 420, 1.6); }
