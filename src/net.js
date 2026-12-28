@@ -9,13 +9,36 @@ const Mq = {
     const m = { ok: false, want: true, wait: 400, w: null, last: 0 }; const go = () => {
       if (!m.want) return; clearTimeout(m.t); let w; try { w = m.w = new WebSocket(url, 'mqtt'); } catch { m.t = setTimeout(go, 5000); return; } w.binaryType = 'arraybuffer'; let buf = new Uint8Array(0); const dead = setTimeout(() => { if (!m.ok) w.close(); }, 9000);
       w.onopen = () => { const id = this.str('cd' + Math.random().toString(36).slice(2, 14)); w.send(this.pack(16, [...this.str('MQTT'), 4, 6, 0, 60, ...id, ...this.str(o.topic), ...this.str(o.will)])); };
-      w.onmessage = e => { m.last = performance.now(); const a = new Uint8Array(e.data), b = new Uint8Array(buf.length + a.length); b.set(buf); b.set(a, buf.length); let i = 0; while (i + 2 <= b.length) { let j = i + 1, n = 0, k = 1, q; do { if (j >= b.length) { n = -1; break; } q = b[j++]; n += (q & 127) * k; k *= 128; } while (q & 128); if (n < 0 || j + n > b.length) break; const h = b[i] >> 4; if (h === 2) { if (b[j + 1]) w.close(); else w.send(this.pack(130, [0, 1, ...this.str(o.topic), 0])); } else if (h === 9) { m.ok = true; m.wait = 400; o.up(m); } else if (h === 3 && n < 6000) { const L = b[j] * 256 + b[j + 1]; o.msg(this.td.decode(b.subarray(j + 2 + L, j + n))); } i = j + n; } buf = b.slice(i); };
+      w.onmessage = e => { m.last = performance.now(); const a = new Uint8Array(e.data), b = new Uint8Array(buf.length + a.length); b.set(buf); b.set(a, buf.length); let i = 0; while (i + 2 <= b.length) { let j = i + 1, n = 0, k = 1, q; do { if (j >= b.length) { n = -1; break; } q = b[j++]; n += (q & 127) * k; k *= 128; } while (q & 128); if (n < 0 || j + n > b.length) break; const h = b[i] >> 4; if (h === 2) { if (b[j + 1]) w.close(); else w.send(this.pack(130, [0, 1, ...this.str(o.topic), 0, ...this.str(o.top), 0])); } else if (h === 9) { m.ok = true; m.wait = 400; o.up(m); } else if (h === 3 && n < 6000) { const L = b[j] * 256 + b[j + 1]; { const x = this.td.decode(b.subarray(j + 2 + L, j + n)); if (this.td.decode(b.subarray(j + 2, j + 2 + L)) === o.top) Top.got(x); else o.msg(x); } } i = j + n; } buf = b.slice(i); };
       w.onclose = () => { clearTimeout(dead); if (m.w !== w) return; m.ok = false; if (m.want) { m.t = setTimeout(go, m.wait); m.wait = Math.min(m.wait * 2, 8000); } }; w.onerror = () => { }; };
     m.pub = s => { if (m.ok && m.w.readyState === 1 && m.w.bufferedAmount < 60000) m.w.send(this.pack(48, [...this.str(o.topic), ...this.te.encode(s)])); };
+    // wiadomość, którą serwer pamięta i daje każdemu nowemu
+    m.keep = s => { if (m.ok && m.w.readyState === 1) m.w.send(this.pack(49, [...this.str(o.top), ...this.te.encode(s)])); };
     m.ping = () => { if (m.ok && m.w.readyState === 1) m.w.send(this.pack(192, [])); };
     // po powrocie do karty: połączenie może być martwe, choć przeglądarka jeszcze o tym nie wie
     m.check = () => { if (!m.want) return; if (!m.w || m.w.readyState > 1) { m.wait = 400; go(); return; } const t = performance.now(); m.ping(); setTimeout(() => { if (m.want && m.last < t) { const w = m.w; m.w = null; m.ok = false; try { w.close(); } catch { } m.wait = 400; go(); } }, 2500); };
     m.close = () => { m.want = false; clearTimeout(m.t); if (m.w) m.w.close(); m.ok = false; }; go(); return m;
+  }
+};
+// TOPKA: najlepsze pojedyncze drifty z całej gry (wszystkie pokoje). Listę pamiętają publiczne serwery i telefon każdego gracza,
+// a przy spotkaniu listy się scalają, więc wynik zostaje po wyjściu gracza. Bez kont: to zabawa, nie zabezpieczony ranking
+const Top = {
+  TOPIC: 'chmielnik-dryft/g10/top' + (location.protocol === 'file:' || /[?&]test\b/.test(location.search) ? '-test' : ''), L: [], uid: '',
+  init() { this.uid = store('uid') || ''; if (!/^[a-z0-9]{10}$/.test(this.uid)) store('uid', this.uid = Array.from(crypto.getRandomValues(new Uint8Array(10)), v => (v % 36).toString(36)).join('')); this.merge(store('top')); if (score.best > 0) this.mine(score.best); },
+  // zwraca true, gdy lista się zmieniła
+  merge(a) {
+    if (!Array.isArray(a)) return false; const M = new Map(this.L.map(e => [e[0], e])), old = JSON.stringify(this.L);
+    for (const e of a.slice(0, 10)) { if (!Array.isArray(e) || !/^[a-z0-9]{10}$/.test(e[0]) || !Number.isInteger(e[2]) || e[2] < 1 || e[2] > 1e7) continue; const n = clean(e[1], 16).trim() || 'Gracz', q = M.get(e[0]); if (!q || e[2] > q[2] || e[2] === q[2] && n > q[1]) M.set(e[0], [e[0], n, e[2]]); }
+    this.L = [...M.values()].sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1)).slice(0, 10); if (JSON.stringify(this.L) === old) return false; store('top', this.L); return true;
+  },
+  got(s) { let a; try { a = JSON.parse(s); } catch { return; } this.merge(a); if (JSON.stringify(a) !== JSON.stringify(this.L)) this.later(600 + Math.random() * 2000); },
+  later(ms) { if (this.t) return; this.t = setTimeout(() => { this.t = 0; if (this.L.length) for (const m of Net.srv) m.keep(JSON.stringify(this.L)); }, ms); },
+  // mój nowy rekord; zwraca miejsce (1–5) albo 0
+  mine(s) { if (this.merge([[this.uid, cfg.nick || 'Gracz', Math.min(1e7, Math.round(s))]])) this.later(50); const i = this.L.findIndex(e => e[0] === this.uid); return i < 5 ? i + 1 : 0; },
+  draw(el) {
+    const R = this.L.slice(0, 5).map((e, i) => [i + 1, e[1], e[2], e[0] === this.uid]); if (score.best > 0 && !R.some(r => r[3])) R.push(['', cfg.nick || 'Ty', score.best, true]); const k = JSON.stringify(R); if (k === this.k) return; this.k = k;
+    const h = document.createElement('small'); h.textContent = 'Top 5 driftów'; const none = document.createElement('small'); none.textContent = 'Jeszcze nikt. Bądź pierwszy!';
+    el.replaceChildren(h, ...(R.length ? R.map(r => { const d = document.createElement('div'); if (r[3]) d.className = 'me'; for (const [t, x] of [['b', r[0]], ['span', r[1]], ['em', r[2].toLocaleString('pl')]]) { const n = document.createElement(t); n.textContent = x; d.append(n); } return d; }) : [none]));
   }
 };
 const Net = {
@@ -32,7 +55,7 @@ const Net = {
   join(code) {
     this.close(); this.id = Array.from(crypto.getRandomValues(new Uint8Array(8)), v => 'abcdefghijklmnopqrstuvwxyz234567'[v & 31]).join(''); this.t0 = performance.now(); const topic = this.PRE + code, will = JSON.stringify({ t: 'bye', from: this.id, w: 1 });
     return new Promise((ok, no) => { const t = setTimeout(() => { this.close(); no(Error('Serwer gry nie odpowiada. Sprawdź internet i spróbuj jeszcze raz.')); }, 14000);
-      this.srv = this.URL.map(u => Mq.open(u, { topic, will, msg: s => this.got(s), up: () => { if (!this.live) { clearTimeout(t); this.live = true; this.code = code; ok(code); } else this.hello(); } })); });
+      this.srv = this.URL.map(u => Mq.open(u, { topic, will, top: Top.TOPIC, msg: s => this.got(s), up: () => { if (!this.live) { clearTimeout(t); this.live = true; this.code = code; ok(code); } else this.hello(); Top.later(4000); } })); });
   },
   hello() { if (typeof pubCfg !== 'function') return; this.send({ t: 'cfg', c: pubCfg(), a: this.age }); this.send({ t: 'who' }); },
   // zdarzenia (czat, uderzenia, lina) idą oboma serwerami, a odbiorca bierze je raz; pozycja i głos jednym,
