@@ -3,9 +3,30 @@ const FIRE = { 6: [0, 120, 240, 360, 480, 600], 8: [0, 90, 180, 270, 360, 450, 5
 const BANK8 = [0, 1, 1, 0, 1, 0, 0, 1]; // V8 z krzyżowym wałem: nierówne wydechy na bank = bulgot
 const Snd = {
   loops: {},
-  init() { if (this.ac) return; const a = this.ac = new (window.AudioContext || webkitAudioContext)(); this.out = a.createDynamicsCompressor(); this.out.threshold.value = -16; this.out.ratio.value = 5; this.master = a.createGain(); this.master.gain.value = this.vol ?? .8; this.out.connect(this.master).connect(a.destination);
+  init() { if (this.ac) return; this.session('playback'); const a = this.ac = new (window.AudioContext || webkitAudioContext)(); this.out = a.createDynamicsCompressor(); this.out.threshold.value = -16; this.out.ratio.value = 5; this.master = a.createGain(); this.master.gain.value = this.vol ?? .8; (TOUCH ? this.small(this.out) : this.out).connect(this.master).connect(a.destination);
     const n = a.sampleRate * 2, b = this.noise = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     const ir = a.createBuffer(2, a.sampleRate * .9 | 0, a.sampleRate); for (const c of [0, 1]) { const q = ir.getChannelData(c); let l = 0; for (let i = 0; i < q.length; i++) { l += ((Math.random() * 2 - 1) - l) * .35; q[i] = l * Math.exp(-i / a.sampleRate * 6.5) * (i > 700 ? 1 : 0); } } this.rev = a.createConvolver(); this.rev.buffer = ir; const g = a.createGain(); g.gain.value = .35; this.rev.connect(g).connect(this.out); },
+  // iPhone: bez tego boczny przełącznik wyciszenia wycisza też grę (starsze iOS: cicha pętla w <audio>)
+  session(t) {
+    try { if (navigator.audioSession) { navigator.audioSession.type = t; return; } } catch { }
+    if (this.mute || !(/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1))) return;
+    const n = 8000, b = new Uint8Array(44 + n).fill(128), d = new DataView(b.buffer), w = (o, s) => { for (let i = 0; i < 4; i++) b[o + i] = s.charCodeAt(i); };
+    w(0, 'RIFF'); d.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); w(36, 'data'); d.setUint32(40, n, true);
+    const m = this.mute = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); m.loop = true; m.setAttribute('playsinline', ''); m.play().catch(() => { });
+  },
+  // głośniczek telefonu nie gra basu: z niskich tonów silnika robimy wyższe składowe, które już słychać
+  small(x) {
+    const a = this.ac, f = (type, fr, g = 0, Q = .7) => { const n = a.createBiquadFilter(); n.type = type; n.frequency.value = fr; n.gain.value = g; n.Q.value = Q; return n; }, G = v => { const n = a.createGain(); n.gain.value = v; return n; };
+    const sum = G(1), sh = a.createWaveShaper(), c = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const v = i / 512 - 1; c[i] = Math.tanh(v * 7 + .5) - Math.tanh(.5); } sh.curve = c; sh.oversample = '2x';
+    x.connect(f('highpass', 70)).connect(f('peaking', 1100, 4)).connect(sum); x.connect(f('lowpass', 420)).connect(G(1.6)).connect(sh).connect(f('highpass', 380)).connect(f('lowpass', 2600)).connect(G(.42)).connect(sum);
+    const l = a.createDynamicsCompressor(); l.threshold.value = -9; l.knee.value = 6; l.ratio.value = 14; l.attack.value = .002; l.release.value = .12; sum.connect(l); return l;
+  },
+  // budzenie po Messengerze, rozmowie, blokadzie: iOS zna też stan „interrupted", a czasem zegar stoi mimo „running"
+  wake() {
+    const a = this.ac; if (!a) return; if (this.mute?.paused) this.mute.play().catch(() => { });
+    if (a.state !== 'running') { this.ct = -1; a.resume().catch(() => { }); return; } const n = performance.now();
+    if (this.ct === a.currentTime && n - this.cn > 700) { this.ct = -1; a.suspend().then(() => a.resume()).catch(() => { }); } else if (this.ct !== a.currentTime) { this.ct = a.currentTime; this.cn = n; }
+  },
   synth(id, rpm, load) {
     const e = ENGINES[id], S = e.snd, sr = this.ac.sampleRate, Tc = 120 / rpm, N = Math.max(4, Math.round(1.1 / Tc)), L = Math.round(N * Tc * sr), x = new Float32Array(L), R = rng(rpm + load * 7 + id.length * 99), F = FIRE[e.cyl], ca = Array.from({ length: e.cyl }, () => 1 + (R() - .5) * 2 * S.uneven), cd = Array.from({ length: e.cyl }, () => R() * .0011);
     const pw = clamp((42 * S.width / 360) * (60 / rpm) + .0009, .001, .009) * sr | 0, amp = load ? 1 : .42; let lp = 0;
