@@ -1,4 +1,6 @@
 // DANE AUT + SILNIKÓW + FIZYKA (4 koła, poślizg wzdłużny i boczny, sprzęgło, dyfer)
+// PRÓBNE, wyłączone w grze: zajechanie silnika na odcinie. Włącza je dopisek ?piec w adresie
+const PIEC = true; // przegrzewanie silnika od dlugiej jazdy na odcinie
 const ENGINES = {
   n54: { name: '3.0 turbo R6 (335i, wirus)', short: '335i', cyl: 6, idle: 750, red: 7000, tq: [[800, 230], [1400, 400], [2500, 480], [4500, 480], [5800, 420], [7000, 330]], turbo: 1, spool: 3.2, I: .17, hp: 380, pops: 1, snd: { bank: 0, f: [[95, 1.1, 5], [215, .9, 5], [460, .55, 4], [980, .3, 3]], pipe: .0125, g: .5, noise: .22, drive: 1.5, width: 1, uneven: .1 } },
   s54: { name: '3.2 R6 (M3 S54)', short: 'S54', cyl: 6, idle: 900, red: 8000, tq: [[900, 200], [2500, 300], [4000, 345], [4900, 365], [6500, 345], [8000, 290]], turbo: 0, I: .13, hp: 343, pops: .5, snd: { bank: 0, f: [[130, .7, 5], [330, .9, 6], [780, 1, 6], [1650, .75, 5], [2900, .35, 5]], pipe: .0085, g: .55, noise: .3, drive: 2.3, width: .72, uneven: .16 } },
@@ -159,15 +161,23 @@ class Car {
   // chłodzenie: pałowanie na odcince grzeje, jazda i wolne obroty chłodzą
   heat(dt) {
     const load = this.dead ? 0 : this.thr * this.rpm / this.eng.red, lim = this.limHits / Math.max(dt, .001); this.limHits = 0; this.limAvg = (this.limAvg || 0) + (Math.min(lim / 14, 1.3) - (this.limAvg || 0)) * Math.min(1, dt * 2.5);
-    const q = load * load * 1.15 + this.limAvg * 4.2 + (this.dead ? 0 : .28), cool = (this.temp > 88 ? (this.temp - 88) * .05 + .3 : .04) * (1 + this.speed * .075) * (1 - .55 * this.rad) * (this.dead ? .8 : 1); this.temp = clamp(this.temp + (q - cool) * dt, -5, 140);
+    const q = load * load * 1.15 + (PIEC ? 0 : this.limAvg * 4.2) + (this.dead ? 0 : .28), cool = (this.temp > 88 ? (this.temp - 88) * .05 + .3 : .04) * (1 + this.speed * .075) * (1 - .55 * this.rad) * (this.dead ? .8 : 1); this.temp = clamp(this.temp + (q - cool) * dt, -5, 140);
     if (this.temp > 122 && !this.dead) { this.hp = Math.max(0, this.hp - dt * .7); this.ruin(); }
     if (this.temp > 122) this.limp = true; if (this.temp < 104) this.limp = false; if (this.temp > 131 && !this.dead) { this.dead = true; this.cooked = true; } if (this.absOn) this.absOn = Math.max(0, this.absOn - dt);
-    this.warn = this.temp > 131 || this.cooked ? 3 : this.temp > 122 ? 2 : this.temp > 113 ? 1 : 0;
+    this.warn = this.temp > 131 || this.cooked ? 3 : this.temp > 122 ? 2 : this.temp > 113 ? 1 : 0; if (PIEC) this.oven(dt);
   }
   // uszkodzenia: siła uderzenia w m/s; przód psuje chłodnicę, bok krzywi zawieszenie
   damage(f, lx = 2, lz = 0) { if (this.wreck || f < 1.8) return 0; const d = Math.min(Math.pow(f - 1.6, 1.4) * .85, 70); this.hp = Math.max(0, this.hp - d); if (lx > 1) this.rad = Math.min(1, this.rad + d / 60); if (Math.abs(lz) > .3) this.pull = clamp(this.pull - Math.sign(lz) * d / 60, -1, 1); this.pull = clamp(this.pull + (Math.random() - .5) * d / 50, -1, 1); this.ruin(); return d; }
   ruin() { if (this.hp <= 0 && !this.wreck) { this.wreck = this.dead = true; this.hp = 0; } }
-  repair() { this.hp = 100; this.pull = this.rad = 0; this.wreck = this.dead = this.cooked = this.limp = this.stalled = false; this.temp = 82; }
+  // fry 0–1: rośnie tylko od ciągłej jazdy na odcinie. Pierwsze 6 s jest za darmo, w poślizgu grzeje się 3 razy wolniej,
+  // po odpuszczeniu stygnie. Przy 1 silnik pada na dobre
+  oven(dt) {
+    if (this.blown) { this.warn = 3; this.blowT += dt; return; } this.hi = (this.hi || 0) + ((!this.dead && this.thr > .5 && this.rpm > this.eng.red * .9 ? 1 : 0) - (this.hi || 0)) * Math.min(1, dt * 3); const on = this.hi > .6, sl = this.speed > 4.5 && Math.abs(this.driftAngle()) > 11;
+    this.lt = on ? Math.min((this.lt || 0) + dt, 7) : Math.max((this.lt || 0) - dt * 2, 0); this.fry = clamp((this.fry || 0) + (on ? this.lt > 6 ? dt / 20 * (sl ? .33 : 1) : 0 : -dt / 9), 0, 1);
+    this.warn = Math.max(this.warn, this.fry > .7 ? 2 : this.fry > .35 ? 1 : 0); if (this.fry >= 1) { this.blown = this.wreck = this.dead = true; this.blowT = 0; this.warn = 3; }
+  }
+  get tShow() { return Math.max(this.temp, 88 + (this.fry || 0) * 45); }
+  repair() { this.fry = this.lt = 0; this.blown = false; this.hp = 100; this.pull = this.rad = 0; this.wreck = this.dead = this.cooked = this.limp = this.stalled = false; this.temp = 82; }
   get wear() { return clamp((85 - this.hp) / 85, 0, 1); }
   start() { if (this.wreck) return false; if (!this.dead) return true; if (this.temp > 112) return false; this.dead = this.cooked = this.stalled = false; this.we = this.eng.idle / 9.55; return true; }
   // lina holownicza: sprężysta, działa tylko gdy napięta. end: -1 tył, 1 przód
