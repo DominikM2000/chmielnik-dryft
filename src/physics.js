@@ -34,7 +34,7 @@ class Car {
   get speed() { return Math.hypot(this.vx, this.vz); }
   local() { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return { u: this.vx * c - this.vz * s, w: this.vx * s + this.vz * c }; }
   shift(d) { const g = clamp(this.gear + d, -1, 6); if (g < 0 && this.vx * Math.cos(this.yaw) - this.vz * Math.sin(this.yaw) > 3) return; if (g !== this.gear && this.shiftT <= 0) { this.gear = g; this.shiftT = .16; this.shifted = 1; } }
-  place(x, z, yaw) { this.x = x; this.z = z; this.yaw = yaw; this.vx = this.vz = this.r = 0; this.w.fill(0); this.gear = 1; this.y = World.ground(x, z); this.vy = this.vp = this.vr = this.pitch = this.roll = 0; this.wyS = null; this.we = 90; this.dead = this.wreck; this.tum = null; this.flipped = false; this.airT = 0; }
+  place(x, z, yaw) { this.x = x; this.z = z; this.cx = this.cz = undefined; this.yaw = yaw; this.vx = this.vz = this.r = 0; this.w.fill(0); this.gear = 1; this.y = World.ground(x, z); this.vy = this.vp = this.vr = this.pitch = this.roll = 0; this.wyS = null; this.we = 90; this.dead = this.wreck; this.tum = null; this.flipped = false; this.airT = 0; }
 
   update(dt, inp, env) {
     if (this.tum) { this.tumble(dt, inp); this.heat(dt); this.collide(); return; } this.canRoll = inp.roll !== false;
@@ -49,8 +49,8 @@ class Car {
       if (this.gear === -1) { const t = thr; thr = brk; brk = t; if (inp.thr > .1 && L.u > -1) { this.gear = 1; this.shiftT = .15; } }
       else if (inp.brk > .1 && L.u < .6 && sp < 1.5 && inp.thr < .1) { this.revHold += dt; if (this.revHold > .18) { this.gear = -1; this.shiftT = .15; this.revHold = 0; } } else this.revHold = 0;
       if (this.gear > 0 && this.shiftT <= 0) {
-        const red = this.eng.red; if (this.rpm > red * .965 && thr > .5 && this.gear < 6) { this.upT += dt; if (this.upT > (sp > 9 ? .16 : .32)) { this.shift(1); this.upT = 0; } } else this.upT = Math.max(0, this.upT - dt * .6);
-        if (this.gear > 1) { const lower = Math.max(Math.abs(L.u), sp * .8) / TR * GEARS[this.gear - 1] * this.final * 9.55; if (this.rpm < red * .42 && lower < red * .72) this.shift(-1); }
+        const red = this.eng.red; const sl = sp > 3.5 && Math.abs(L.w) > Math.abs(L.u) * .2, hold = inp.clutch > .1 || inp.hb > .1 || (this.kick || 0) > .9; if (hold) this.upT = 0; else if (this.rpm > red * .965 && thr > .5 && this.gear < (sl ? 4 : 6)) { this.upT += dt; if (this.upT > (sl ? .75 : sp > 9 ? .16 : .32)) { this.shift(1); this.upT = 0; } } else this.upT = Math.max(0, this.upT - dt * .6);
+        if (this.gear > 1) { const lower = Math.max(Math.abs(L.u), sp * .8) / TR * GEARS[this.gear - 1] * this.final * 9.55; if (!hold && (this.rpm < red * (sl && thr > .6 ? .52 : .42)) && lower < red * .72) this.shift(-1); }
       }
     }
     if (this.gear === 0) this.shiftT = Math.max(this.shiftT, 0);
@@ -144,7 +144,18 @@ class Car {
   plow() { const v = World.plow(this); if (v) { const k = 1 - Math.min(.07 * v / Math.max(this.speed, 4) * 2.2, .22); this.vx *= k; this.vz *= k; } return this.plowed = v; }
   circlesW() { const S = this.spec, c = Math.cos(this.yaw), s = Math.sin(this.yaw), l = S.wb / 2 + S.front - S.w, l2 = -(S.wb / 2 + S.rear - S.w); return [l, (l + l2) / 2 + .7, (l + l2) / 2 - .7, l2].map(p => [this.x + p * c, this.z - p * s]); }
   collide() { const r = this.spec.w; for (const [x, z] of this.circlesW()) { const h = World.hit(x, z, r); if (h) this.impulse(x - h.nx * r, z - h.nz * r, h.nx, h.nz, h.depth, .22); } }
-  collideCar(o) { if ((o.x - this.x) ** 2 + (o.z - this.z) ** 2 > 36) return; const A = this.circlesW(), B = o.circlesW(), R = this.spec.w + o.spec.w; for (const a of A) for (const b of B) { const dx = a[0] - b[0], dz = a[1] - b[1], d = Math.hypot(dx, dz); if (d < R && d > .01) { const nx = dx / d, nz = dz / d; this.impulse(a[0] - nx * this.spec.w, a[1] - nz * this.spec.w, nx, nz, (R - d) * .5, .25, o.vx, o.vz, .6); return; } } }
+  // zderzenie z autem kolegi: sprawdzane też po drodze między klatkami, żeby nic nie przeleciało na wylot
+  touchCar(o) { const A = this.circlesW(), B = o.circlesW(), R = this.spec.w + o.spec.w; let h = null; for (const a of A) for (const b of B) { const dx = a[0] - b[0], dz = a[1] - b[1], d = Math.hypot(dx, dz); if (d < R && d > .01 && (!h || d < h.d)) h = { d, R, a, nx: dx / d, nz: dz / d }; } return h; }
+  // soft = kolega już przysłał siłę tego uderzenia, więc tylko rozsuwamy blachy. Zwraca impuls dla drugiego auta.
+  collideCar(o, soft) {
+    const px = o.cx ?? o.x, pz = o.cz ?? o.z, mx = this.cx ?? this.x, mz = this.cz ?? this.z, X = this.x, Z = this.z, ox = o.x, oz = o.z, near = (X - ox) ** 2 + (Z - oz) ** 2 < 900; o.cx = ox; o.cz = oz; if (!near) return null;
+    const rel = Math.hypot(X - mx - ox + px, Z - mz - oz + pz), n = rel < 12 ? Math.max(1, Math.ceil(rel / .4)) : 1; let h = null; for (let k = 1; k <= n && !h; k++) { const t = k / n; this.x = mx + (X - mx) * t; this.z = mz + (Z - mz) * t; o.x = px + (ox - px) * t; o.z = pz + (oz - pz) * t; h = this.touchCar(o); } const gx = this.x + ox - o.x, gz = this.z + oz - o.z; o.x = ox; o.z = oz; if (!h) { this.x = X; this.z = Z; return null; } this.x = gx; this.z = gz;
+    if (soft) { this.x += h.nx * (h.R - h.d) * .5; this.z += h.nz * (h.R - h.d) * .5; return null; }
+    const w = this.spec.w, cx = h.a[0] - h.nx * w, cz = h.a[1] - h.nz * w, vx = this.vx, vz = this.vz, f = this.impulse(cx, cz, h.nx, h.nz, (h.R - h.d) * .5, .25, o.vx, o.vz, .55); if (!f) return null;
+    return { x: (vx - this.vx) * this.m, z: (vz - this.vz) * this.m, px: cx - ox, pz: cz - oz, f };
+  }
+  // uderzenie policzone przez kolegę
+  takeHit(jx, jz, rx, rz, f) { this.vx += jx / this.m; this.vz += jz / this.m; this.r += (rz * jx - rx * jz) / this.Iz; if (f > this.hitForce) { this.hitForce = f; this.hitX = this.x + rx; this.hitZ = this.z + rz; } if (this.tum) this.tum.v.set(this.vx, this.tum.v.y, this.vz); }
   // chłodzenie: pałowanie na odcince grzeje, jazda i wolne obroty chłodzą
   heat(dt) {
     const load = this.dead ? 0 : this.thr * this.rpm / this.eng.red, lim = this.limHits / Math.max(dt, .001); this.limHits = 0; this.limAvg = (this.limAvg || 0) + (Math.min(lim / 14, 1.3) - (this.limAvg || 0)) * Math.min(1, dt * 2.5);
