@@ -29,7 +29,8 @@ const Touch = {
   },
   capT() { UI.toast('Telefon sam blokuje grę na 30 klatkach. Wyłącz tryb niskiego zużycia energii, a jak jest gorący, daj mu ostygnąć.', 9000); },
   // ostrość: automatyczna albo stale niższa, żeby było więcej klatek
-  sharp() { const lo = Math.min(devicePixelRatio, 1.25); this.top = cfg.fl ? lo : this.full0; this.noDn = this.noUp = 0; this.tr = null; if (Math.abs(scenePR() - this.top) > .01) { nextPR = this.top; size(); } this.t0 = performance.now() + 4000; },
+  sharp() { const lo = Math.min(devicePixelRatio, 1.25); this.top = cfg.fl ? lo : this.full0; this.noDn = this.noUp = 0; this.tr = null; const st = Math.min(this.top, 1.4); if (Math.abs(scenePR() - st) > .01) { nextPR = st; size(); } // start lekko, wyżej dopiero gdy telefon ma zapas
+    this.t0 = performance.now() + 4000; },
   // czy to telefon trzyma 30 klatek: przez ułamek sekundy nic nie rysuje i mierzy samo odświeżanie
   async probe() { this.pb = performance.now(); this.pbn = 1; const was = cap30; window.FREEZE = true; try { await rafCap(8, 0); } finally { window.FREEZE = false; } this.lo = 0; this.t0 = performance.now() + 1500; if (cap30 && !was) this.capT(); },
   mode() { document.body.classList.toggle('arrows', cfg.tst === 'arr'); },
