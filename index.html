@@ -25,7 +25,9 @@ input[type=text],select{width:100%;background:#0b1018;border:1px solid var(--lin
 #map{position:fixed;inset:0;z-index:5;background:rgba(6,9,14,.86);display:grid;place-content:center;justify-items:center;gap:10px}#map canvas{cursor:grab;touch-action:none;border-radius:8px;border:2px solid #fff}
 @media(max-width:760px){#spd b{font-size:50px}#gta{width:150px}#hint{display:none}#side h1{font-size:28px}}
 #vb{position:absolute;right:28px;bottom:168px;width:52px;height:52px;padding:0;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);background:rgba(8,11,16,.45);pointer-events:auto;touch-action:none}#vb[hidden]{display:none}
-#vb svg{display:block;width:54%;height:54%;margin:auto;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}#vb.on{background:#a32a24;border-color:#fff}#vb.in{border-color:#4fd08a}#vt{position:absolute;right:92px;bottom:183px;font-weight:700;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vt:empty{display:none}.touch #vb{right:calc(24px + var(--sr));bottom:calc(180px + var(--sb));width:46px;height:46px;background:rgba(8,11,16,.2);opacity:.8}.touch #vb.on{background:#a32a24;opacity:1}.touch #vt{right:calc(78px + var(--sr));bottom:calc(194px + var(--sb));font-size:14px}
+#vb svg{display:block;width:54%;height:54%;margin:auto;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}#vb.on{background:#a32a24;border-color:#fff}#vb.off svg{opacity:.45}
+#vb.off::after{content:"";position:absolute;left:50%;top:18%;height:64%;border-left:2px solid #ff6a5e;transform:rotate(45deg)}
+#vb.in{border-color:#4fd08a}#vt{position:absolute;right:92px;bottom:183px;font-weight:700;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vt:empty{display:none}.touch #vb{right:calc(24px + var(--sr));bottom:calc(180px + var(--sb));width:46px;height:46px;background:rgba(8,11,16,.2);opacity:.8}.touch #vb.on{background:#a32a24;opacity:1}.touch #vt{right:calc(78px + var(--sr));bottom:calc(194px + var(--sb));font-size:14px}
 #tc,#rot{display:none}
 .touch{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px)}.touch input{-webkit-user-select:text;user-select:text}.touch #tc{display:block;position:absolute;inset:0}
 #tc button{position:absolute;pointer-events:auto;touch-action:none;background:rgba(8,11,16,.2);border:1.5px solid rgba(255,255,255,.4);border-radius:50%;color:#fff;font-weight:700;font-size:15px;padding:0;text-shadow:none;opacity:.72}#tc svg{width:52%;height:52%;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto;filter:drop-shadow(0 0 2px rgba(0,0,0,.7));pointer-events:none}#tc button.on{background:rgba(255,255,255,.38);opacity:1}
@@ -48,11 +50,11 @@ input[type=text],select{width:100%;background:#0b1018;border:1px solid var(--lin
 <div id="map" hidden><canvas id="bm"></canvas><div>Cała gmina Chmielnik. Kółko przybliża, myszą przesuwasz. Mapa: © autorzy OpenStreetMap; zdjęcie, rzeźba terenu i budynki: GUGiK.</div></div>
 <div id="menu" hidden><div id="side"><h1 class="sign">Chmielnik Dryft</h1><nav role="tablist" id="nav"></nav><div class="tab" id="t0"></div><div class="tab" id="t1" hidden></div><div class="tab" id="t2" hidden></div><div class="tab" id="t3" hidden></div>
 <div id="go"><p id="err" role="alert"></p><button class="big" id="onl">Graj online</button><div id="join"><button class="sec" id="solo">Solo</button><button class="sec" id="mk">Nowy pokój</button><input type="text" id="code" maxlength="5" placeholder="KOD" aria-label="Kod pokoju"><button class="sec" id="jn">Dołącz</button></div></div></div></div>
-<script src="vendor/three.bundle.js?v=26"></script><script src="vendor/map.js?v=26"></script>
-<script src="vendor/extra.js?v=26"></script><script src="vendor/plac.js?v=26"></script><script src="vendor/assets.js?v=26"></script><script src="vendor/cars.js?v=26"></script><script src="vendor/orto.js?v=26"></script>
-<script src="vendor/trees.js?v=26"></script>
-<script src="vendor/assets2.js?v=26"></script>
-<script src="src/touch.js?v=26"></script>
-<script src="src/world.js?v=26"></script>
-<script src="src/extras.js?v=26"></script><script src="src/gfx.js?v=26"></script><script src="src/physics.js?v=26"></script><script src="src/car-model.js?v=26"></script><script src="src/audio.js?v=26"></script><script src="src/net.js?v=26"></script><script src="src/voice.js?v=26"></script><script src="src/gps.js?v=26"></script><script src="src/board.js?v=26"></script><script src="src/main.js?v=26"></script><script src="src/ui.js?v=26"></script>
+<script src="vendor/three.bundle.js?v=27"></script><script src="vendor/map.js?v=27"></script>
+<script src="vendor/extra.js?v=27"></script><script src="vendor/plac.js?v=27"></script><script src="vendor/assets.js?v=27"></script><script src="vendor/cars.js?v=27"></script><script src="vendor/orto.js?v=27"></script>
+<script src="vendor/trees.js?v=27"></script>
+<script src="vendor/assets2.js?v=27"></script>
+<script src="src/touch.js?v=27"></script>
+<script src="src/world.js?v=27"></script>
+<script src="src/extras.js?v=27"></script><script src="src/gfx.js?v=27"></script><script src="src/physics.js?v=27"></script><script src="src/car-model.js?v=27"></script><script src="src/audio.js?v=27"></script><script src="src/net.js?v=27"></script><script src="src/voice.js?v=27"></script><script src="src/gps.js?v=27"></script><script src="src/board.js?v=27"></script><script src="src/main.js?v=27"></script><script src="src/ui.js?v=27"></script>
 </body></html>
