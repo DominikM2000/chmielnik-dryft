@@ -64,9 +64,9 @@ vec2 w=vWP.xz;gD=vI.y;if(vI.z<0.&&distance(cameraPosition.xz,w)<uFar)discard;flo
 float n1=fb(w*.13),n2=fb(w*1.7),n3=fb(w*vec2(.5)+20.);
 float ins=1.-smoothstep(-.9,.15,gD+(n2-.5)*.8);
 float rd=1.-smoothstep(vI.z-.5,vI.z+.3,l);float lc=vI.z>3.?vI.z*.5:0.;
-float rut=vI.z>3.?max(exp(-pow((l-lc+.74)/.33,2.)),exp(-pow((l-lc-.74)/.33,2.))):exp(-pow((l-.76)/.36,2.));
+float lw=(vn(w*.07)-.5)*.34+(vn(w*.31+4.)-.5)*.12;l+=lw;float dN=fb(w*4.3);float rut=vI.z>3.?max(exp(-pow((l-lc+.74)/.33,2.)),exp(-pow((l-lc-.74)/.33,2.))):exp(-pow((l-.76)/.36,2.));
 float base=rut*rd*.62+n1*.42+(vn(w*1.1)-.5)*.22;
-gAs=ins*(uCond>1.5?smoothstep(.12,.32,base+.1):uCond>.5?smoothstep(.95,1.2,base)*.5:smoothstep(.58,.92,base)*.86);
+gAs=ins*(uCond>1.5?smoothstep(.12,.32,base+.1):uCond>.5?smoothstep(.95,1.2,base)*.5:smoothstep(.70,.86,base+(dN-.5)*.55+(n2-.5)*.18)*.78);
 gPk=ins;
 vec3 sn=mix(texture2D(tSn,w*.12).rgb,texture2D(tSn,w.yx*.043+.3).rgb,.5)*1.95;
 sn=mix(vec3(.80),mix(sn,vec3(dot(sn,vec3(.333))),.7),.55)*vec3(.975,.995,1.02);
@@ -77,14 +77,14 @@ float slush=smoothstep(2.6,.2,gD)*smoothstep(.45,.75,n2+n1*.3)*(1.-ins);
 sn=mix(sn,vec3(.33,.31,.29),slush*.55);
 vec3 as=mix(texture2D(tAs,w*.31).rgb,texture2D(tAs,w*.31,5.).rgb,.65)*texture2D(tAs,w*.071,3.).rgb*3.2;as=mix(as,vec3(dot(as,vec3(.33))),.6)*.75;
 diffuseColor.rgb=mix(mix(sn,pk,gPk),as,gAs);`)
-        .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(.95,mix(.66,.88,n2),gPk);
+        .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(.97,mix(.80,.94,n2),gPk);
 if(uCond>.5&&uCond<1.5)roughnessFactor=mix(roughnessFactor,.12+.25*n2,gPk);
 roughnessFactor=mix(roughnessFactor,uCond>1.5?.22+.35*n3:.34+.3*n2,gAs);`)
         .replace('#include <normal_fragment_maps>', `
 vec3 nm=mix(texture2D(tSnN,w*.12).xyz,texture2D(tSnN,w.yx*.31).xyz,.5)*2.-1.;
 vec3 na=texture2D(tAsN,w*.31).xyz*2.-1.;
 nm=mix(nm*vec3(vec2(mix(1.1,.75,gPk)),1.),na*vec3(.4,.4,1.),gAs);
-float dc=length(cameraPosition-vWP);nm.xy*=.42/(1.+dc*.05);
+float dc=length(cameraPosition-vWP);nm.xy*=.24/(1.+dc*.06);
 vec3 wn=normalize(vec3(nm.x,0.,-nm.y)*1.+inverseTransformDirection(normal,viewMatrix)*nm.z);
 normal=normalize((viewMatrix*vec4(wn,0.)).xyz);
 if(dc<70.){float fd=smoothstep(60.,8.,dc)*smoothstep(.22,.02,length(fwidth(vWP.xz)));float cl=vn(w*4.5)*.7+vn(w*9.)*.3;float hB=-(rut*rd*gPk)*.055*(1.-gAs*.6)+(cl-.5)*mix(.016,.007,gPk)*(1.-gAs)+smoothstep(.55,.8,fb(w*2.3+5.))*.05*(1.-gPk)+(n2-.5)*.03*(1.-gAs)-gAs*.012;vec3 sX=dFdx(vWP),sY=dFdy(vWP);vec3 gN=normalize(inverseTransformDirection(normal,viewMatrix));vec3 r1=cross(sY,gN),r2=cross(gN,sX);float dt=dot(sX,r1);vec3 gr=sign(dt)*(dFdx(hB)*r1+dFdy(hB)*r2);vec3 bn=normalize(abs(dt)*gN-gr*fd*.62);normal=normalize((viewMatrix*vec4(bn,0.)).xyz);}`)
@@ -140,7 +140,7 @@ float sp=h21(floor(mod(vWP.xz,40.)*90.));vec3 vd=normalize(cameraPosition-vWP);
   roadside(L, r, { l, g, b }) {
     const o = {}, D = cfg.q > 1 ? 1 : cfg.q ? .6 : .25; for (const i of L) { const R = this.roads[this.R[i]], x0 = this.X[i], z0 = this.Z[i]; let tx = this.X[i + 1] - x0, tz = this.Z[i + 1] - z0; const ln = Math.hypot(tx, tz) || 1; tx /= ln; tz /= ln; const at = (d, s, u) => { const x = x0 + tx * u - tz * s * (R.hw + d), z = z0 + tz * u + tx * s * (R.hw + d), f = this.info(x, z, o); return [x, z, f]; };
       for (const s of [-1, 1]) { const m = (R.c === 2 ? 5 : 15) * D * (.4 + r()); for (let k = 0; k < m; k++) { const [x, z, f] = at(.15 + r() * r() * 3.2, s, r() * ln); if (f.d < .1 || this.inBld(x, z, .3)) continue; const q = .025 + Math.pow(r(), 4) * .13; l.push([x, f.y - q * .2, z, q, r() * 6.28, 1.45 + r() * .35]); }
-        if (r() < .8 * D) for (let k = 0, x1 = 2 + r() * 6, u = r() * ln; k < 5; k++) { const [x, z, f] = at(x1 + r() * 1.6, s, u + r() * 1.8); if (f.d < 1.7 || this.inBld(x, z, .4)) continue; g.push([x, f.y - .05, z, .4 + r() * .5, r() * 6.28, 1.25 + r() * .5, 'grs']); }
+        if (r() < .8 * D) for (let k = 0, x1 = 2 + r() * 6, u = r() * ln; k < 5; k++) { const [x, z, f] = at(x1 + r() * 1.6, s, u + r() * 1.8); if (f.d < 1.7 || this.inBld(x, z, .4)) continue; g.push([x, f.y - .05, z, .4 + r() * .5, r() * 6.28, .72 + r() * .35, 'grs']); }
         if (r() < .07) { const [x, z, f] = at(4 + r() * 7, s, 0); if (f.d > 3 && !this.inBld(x, z, 1.5)) b.push([x, f.y - .2, z, 1.4 + r() * 1.7, r() * 6.28, .85 + r() * .3, r() < .75 ? 'bsh' : 'isl']); } } }
   },
   lumpGeo() { const g = new T.SphereGeometry(1, 14, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = .8 + .22 * Math.sin(x * 2.3 + y * 1.7 + 1) * Math.cos(z * 2.1 - y) + .07 * Math.sin(x * 6 + z * 5) * Math.cos(y * 6); p.setXYZ(i, x * k * 1.2, y * k * .8, z * k); } const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i) * .2, p.getZ(i) * .2); g.computeVertexNormals(); return g; },
@@ -182,9 +182,11 @@ float sp=h21(floor(mod(vWP.xz,40.)*90.));vec3 vd=normalize(cameraPosition-vWP);
     const em = new T.CanvasTexture(l); em.colorSpace = T.SRGBColorSpace; const mkt = new T.CanvasTexture(mk); em.anisotropy = 8; for (const t of [map, em, mkt]) t.wrapS = t.wrapT = T.RepeatWrapping; const m = new T.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, roughness: .92 }); this.facades.push(m); return Gfx.detail(m, Gfx.tex.stuD, Gfx.tex.stuN, .30, .22, 1.95, mkt, true);
   },
   // połać z dachówką w kolorze ze zdjęcia, śnieg leży płatami
-  roofMat() { const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: T.DoubleSide }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 rP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nrP=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 rP;float rh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float rn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh(i),rh(i+vec2(1,0)),f.x),mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x),f.y);}`).replace('#include <color_fragment>', `#include <color_fragment>
-{float dd=length(cameraPosition-rP),k=smoothstep(60.,15.,dd);diffuseColor.rgb*=1.-.22*k*smoothstep(.72,1.,fract(rP.y*4.));float q=rn(rP.xz*.16)*.5+rn(rP.xz*.5+9.)*.3+rn(rP.xz*1.7)*.2;float sw=smoothstep(.34,.66,q);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.84,.90),sw*.85);}`); }; return m; },
+  roofMat() { const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: T.DoubleSide }), X = Gfx.tex; m.onBeforeCompile = s => { s.uniforms.tRd = { value: X.roofD }; s.uniforms.tRn = { value: X.roofN }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 rP,rN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nrP=position;rN=normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 rP,rN;uniform sampler2D tRd,tRn;float gSw,gHs;vec2 gT;float rh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float rn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh(i),rh(i+vec2(1,0)),f.x),mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x),f.y);}
+float rs(vec2 p){return rn(p*.16)*.42+rn(p*.45+9.)*.30+rn(p*1.6)*.17+rn(p*5.)*.11;}`).replace('#include <color_fragment>', `#include <color_fragment>
+{vec3 N=normalize(rN);if(N.y<0.)N=-N;float sl=length(N.xz);vec2 hd=sl>.03?N.xz/sl:vec2(1.,0.);gT=vec2(dot(rP.xz,vec2(-hd.y,hd.x)),rP.y/max(sl,.12))*.42;vec3 tx=texture2D(tRd,gT).rgb;float tl=dot(tx,vec3(.3,.6,.1));diffuseColor.rgb*=mix(vec3(tl),tx,.25)*4.6;
+gHs=rs(rP.xz);float th=clamp(tl*2.4,0.,1.);gSw=smoothstep(.36,.46,gHs+.07-th*.05);diffuseColor.rgb=mix(diffuseColor.rgb*mix(1.,.72,smoothstep(.26,.38,gHs)),vec3(.86,.89,.93),gSw);}`).replace('#include <normal_fragment_maps>', `{vec3 N=normalize(rN);if(N.y<0.)N=-N;float sl=length(N.xz);vec2 hd=sl>.03?N.xz/sl:vec2(1.,0.);vec3 tu=vec3(-hd.y,0.,hd.x),tv=normalize(cross(N,tu));if(tv.y<0.)tv=-tv;vec3 q=texture2D(tRn,gT).xyz*2.-1.;float e=.12;vec2 sg=vec2(rs(rP.xz+vec2(e,0.))-gHs,rs(rP.xz+vec2(0.,e))-gHs)/e;float ed=smoothstep(.0,.5,gSw)*smoothstep(1.,.5,gSw)*1.6+.25*gSw,fd=1./(1.+length(cameraPosition-rP)*.02);vec3 nn=normalize(N+(tu*q.x+tv*q.y)*(1.-gSw)*1.1*fd-vec3(sg.x,0.,sg.y)*ed*fd);normal=normalize((viewMatrix*vec4(nn,0.)).xyz);if(dot(normal,vViewPosition)<0.)normal=-normal;}`); }; return m; },
   // odsunięcie obrysu do środka (dach kopertowy) i na zewnątrz (okap)
   inset(p) { const n = p.length, off = d => { const o = []; for (let i = 0; i < n; i++) { const a = p[(i + n - 1) % n], b = p[i], c = p[(i + 1) % n]; let ux = b[0] - a[0], uz = b[1] - a[1], vx = c[0] - b[0], vz = c[1] - b[1]; const l = Math.hypot(ux, uz) || 1, m = Math.hypot(vx, vz) || 1; ux /= l; uz /= l; vx /= m; vz /= m; const k = 1 + ux * vx + uz * vz; if (k < .25) return null; o.push([b[0] - (uz + vz) / k * d, b[1] + (ux + vx) / k * d]); } for (let i = 0; i < n; i++) { const j = (i + 1) % n; if ((o[j][0] - o[i][0]) * (p[j][0] - p[i][0]) + (o[j][1] - o[i][1]) * (p[j][1] - p[i][1]) <= 0) return null; } return o; }; const o = off(-.45); if (!o) return null; for (let d = 9; d > .6; d *= .88) { const i = off(d); if (i && i.every(a => this.polyD(p, a[0], a[1]) < -d * .85)) return { o, i }; } return null; },
   doorTex() { return canvasTex(1024, 512, (c, w, h) => { ['#5a3420', '#e6e5e0', '#3a3d42', '#2f4a38'].forEach((k, i) => { const x = i * 256; c.fillStyle = '#e4e2dc'; c.fillRect(x, 0, 256, h); c.fillStyle = k; c.fillRect(x + 18, 14, 220, h - 14); for (const [a, b, d, e] of [[48, 270, 160, 210], [48, 44, 160, 200]]) { c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(x + a, b, d, e); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(x + a + 5, b + 5, d, e); c.fillStyle = k; c.fillRect(x + a + 5, b + 5, d - 6, e - 6); } const g = c.createLinearGradient(0, 60, 0, 230); g.addColorStop(0, '#2a333c'); g.addColorStop(1, '#0c1014'); c.fillStyle = g; c.fillRect(x + 78, 62, 100, 164); c.fillStyle = '#c8c8c4'; c.fillRect(x + 208, 252, 10, 40); c.fillRect(x + 190, 256, 26, 7); }); }); },

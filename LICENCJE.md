@@ -11,7 +11,7 @@ Gra jest do użytku prywatnego, niekomercyjnego (wymaga tego licencja modelu F34
 - Drogi, budynki, lasy: © autorzy OpenStreetMap, licencja ODbL, https://www.openstreetmap.org/copyright
 
 ## Tekstury i niebo
-- Poly Haven, CC0, https://polyhaven.com (śnieg, asfalt, tynk, deski, dżins, skóra, kora, skany drzew: fir_tree_01, fir_sapling_medium, pine_tree_01, island_tree_01, tree_small_02, jacaranda_tree, searsia_burchellii, grass_medium_02; niebo: table_mountain_2, kloppenheim_06, kloppenheim_07)
+- Poly Haven, CC0, https://polyhaven.com (śnieg, asfalt, tynk, deski, dżins, skóra, kora, dachówka roof_09, skany drzew: fir_tree_01, fir_sapling_medium, pine_tree_01, island_tree_01, tree_small_02, jacaranda_tree, searsia_burchellii, grass_medium_02; niebo: table_mountain_2, kloppenheim_06, kloppenheim_07)
 
 ## Biblioteki
 - three.js, MIT
