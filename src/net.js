@@ -35,19 +35,21 @@ const Net = {
       this.srv = this.URL.map(u => Mq.open(u, { topic, will, msg: s => this.got(s), up: () => { if (!this.live) { clearTimeout(t); this.live = true; this.code = code; ok(code); } else this.hello(); } })); });
   },
   hello() { if (typeof pubCfg !== 'function') return; this.send({ t: 'cfg', c: pubCfg(), a: this.age }); this.send({ t: 'who' }); },
-  // zdarzenia (czat, uderzenia, lina) idą oboma serwerami, a odbiorca bierze je raz; pozycja tylko pierwszym działającym
-  send(d) { if (!this.live) return; d.from = this.id; if (!this.FAST[d.t]) d.n = Math.random().toString(36).slice(2, 10); const s = JSON.stringify(d); if (this.FAST[d.t]) this.srv.find(m => m.ok)?.pub(s); else for (const m of this.srv) m.pub(s); },
+  // zdarzenia (czat, uderzenia, lina) idą oboma serwerami, a odbiorca bierze je raz; pozycja i głos jednym,
+  // który działa u wszystkich (każdy podaje swoje w sv), a gdy takiego nie ma, też oboma
+  get mask() { return this.srv.reduce((a, m, i) => a | (m.ok ? 1 << i : 0), 0); },
+  send(d) { if (!this.live) return; d.from = this.id; const my = this.mask; let one = 0; if (this.FAST[d.t]) { one = my; for (const p of this.peers.values()) one &= p.sv ?? 3; } else d.sv = my; if (!one) d.n = Math.random().toString(36).slice(2, 10); const s = JSON.stringify(d); if (one) this.srv[one & 1 ? 0 : 1].pub(s); else for (const m of this.srv) m.pub(s); },
   got(s) {
     let d; try { d = JSON.parse(s); } catch { return; } if (!this.live || !d || typeof d !== 'object' || typeof d.from !== 'string' || !/^[a-z2-7]{8}$/.test(d.from) || d.from === this.id) return; const now = performance.now(); let p = this.peers.get(d.from);
     if (d.t === 'bye') { if (p && (!d.w || now - p.seen > 1200)) { this.peers.delete(d.from); this.on.bye(d); } return; }
     if (!p) { if (this.peers.size > 40) return; this.peers.set(d.from, p = { seen: now, born: now, q: 60 }); } p.q = Math.min(60, p.q + (now - p.seen) * .045); if (p.q < 1) return; p.q--; p.seen = now; if (d.t === 'cfg' && Number.isFinite(d.a)) p.born = Math.min(now, now - d.a * 1000);
-    if (d.n) { const k = d.from + d.n; if (this.seen.has(k)) return; this.seen.add(k); if (this.seen.size > 600) this.seen.delete(this.seen.values().next().value); } const f = this.on[d.t]; if (f) f(d);
+    if (d.sv > 0 && d.sv < 4) p.sv = d.sv | 0; if (d.n) { const k = d.from + d.n; if (this.seen.has(k)) return; this.seen.add(k); if (this.seen.size > 1500) this.seen.delete(this.seen.values().next().value); } const f = this.on[d.t]; if (f) f(d);
   },
   // co sekundę: kto zamilkł, ten wypada
   sweep() { const now = performance.now(); for (const [id, p] of this.peers) if (now - p.seen > 9000) { this.peers.delete(id); this.on.bye({ from: id }); } },
   close() { if (this.live) this.send({ t: 'bye' }); const s = this.srv; this.srv = []; setTimeout(() => s.forEach(m => m.close()), 60); s.forEach(m => m.want = false); this.live = false; this.peers.clear(); this.code = ''; }
 };
-setInterval(() => { for (const m of Net.srv) m.ping(); }, 25000); setInterval(() => { if (Net.live && !document.hidden) Net.sweep(); }, 1000);
+setInterval(() => { for (const m of Net.srv) m.ping(); }, 25000); setInterval(() => { if (!Net.live) return; if (Net.mask && Net.mask !== Net.sm) { Net.sm = Net.mask; Net.send({ t: 'sv' }); } if (!document.hidden) Net.sweep(); }, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Net.live) { const n = performance.now(); for (const p of Net.peers.values()) p.seen = Math.max(p.seen, n - 4000); for (const m of Net.srv) m.check(); Net.hello(); } });
 addEventListener('pagehide', () => { if (Net.live) Net.send({ t: 'bye' }); }); addEventListener('pageshow', e => { if (e.persisted && Net.live) for (const m of Net.srv) m.check(); });
 // stara wersja z pamięci przeglądarki nie zobaczy graczy z nowej, więc odświeża się sama
