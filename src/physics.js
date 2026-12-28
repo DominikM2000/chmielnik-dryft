@@ -76,7 +76,7 @@ class Car {
     this.we = Math.max(this.we + (Te - Tc) / e.I * dt, 0); if (!this.dead && !this.auto && !inp.autoCl && this.we < 22) { this.dead = true; this.stalled = true; } if (rpm > e.red + 500) this.we = Math.min(this.we, (e.red + 500) / 9.55);
     const Tw = Tc * G * .92;
     // zawieszenie: 4 sprężyny + amortyzatory + stabilizatory. Masa "siada" na oś z opóźnieniem jak w prawdziwym aucie
-    const wy = this.wy; if (!this.wyS) { this.wyS = wy.slice(); this.y = (wy[0] + wy[1] + wy[2] + wy[3]) / 4; } const F = this._F || (this._F = [0, 0, 0, 0]);
+    const wy = this.wy; if (!this.wyS) { this.wyS = wy.slice(); const q = this.wp, bx = q[0][0] - q[2][0], bz = q[1][1] - q[0][1]; this.pitch = clamp((wy[0] + wy[1] - wy[2] - wy[3]) / 2 / bx, -.5, .5); this.roll = clamp(-(wy[1] + wy[3] - wy[0] - wy[2]) / 2 / bz, -.5, .5); this.y = (wy[0] + wy[1] + wy[2] + wy[3]) / 4 - (q[0][0] + q[2][0]) / 2 * this.pitch; } const F = this._F || (this._F = [0, 0, 0, 0]);
     for (let i = 0; i < 4; i++) { const [px, pz] = this.wp[i], ax = i >> 1, old = this.wyS[i]; this.wyS[i] += (wy[i] - old) * Math.min(1, dt * 45); const cp = this.wyS[i] - (this.y + px * this.pitch - pz * this.roll), cv = (this.wyS[i] - old) / dt - (this.vy + px * this.vp - pz * this.vr); this.comp[i] = cp; const bump = cp > .075 ? (cp - .075) * 160000 : 0; F[i] = this.N0[ax] + this.kS[ax] * cp + this.cS[ax] * clamp(cv, -1.5, 1.5) + bump; }
     for (const ax of [0, 1]) { const q = this.arb[ax] * (this.comp[ax * 2] - this.comp[ax * 2 + 1]); F[ax * 2] += q; F[ax * 2 + 1] -= q; }
     let SF = 0, SP = 0, SR = 0; for (let i = 0; i < 4; i++) { F[i] = clamp(F[i], 0, 26000); SF += F[i]; SP += F[i] * this.wp[i][0]; SR -= F[i] * this.wp[i][1]; }

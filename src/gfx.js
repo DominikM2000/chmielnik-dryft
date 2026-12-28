@@ -2,7 +2,7 @@
 const Gfx = {
   beam: { value: 0 }, cone: { value: 0 }, im: {},
   async load(tex) {
-    const tl = new T.TextureLoader(); await Promise.all(Object.keys(ASSETS2).map(async k => { if (k.startsWith('tw')) { const i = new Image(); i.src = ASSETS2[k]; await i.decode(); this.im[k] = i; return; } const t = tex[k] = await tl.loadAsync(ASSETS2[k]); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (k.endsWith('D')) t.colorSpace = T.SRGBColorSpace; })); this.tex = tex;
+    const tl = new T.TextureLoader(); await Promise.all(Object.keys(ASSETS2).map(async k => { if (k.startsWith('tw')) { const i = new Image(); i.src = ASSETS2[k]; await i.decode(); this.im[k] = i; return; } const t = tex[k] = await tl.loadAsync(ASSETS2[k]); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (k.endsWith('D')) t.colorSpace = T.SRGBColorSpace; })); tex.photo = await tl.loadAsync(ORTO); tex.photo.colorSpace = T.SRGBColorSpace; tex.photo.anisotropy = 4; this.tex = tex;
   },
   // tekstura z alfą, w której przezroczyste piksele mają kolor gałęzi (bez ciemnych obwódek z daleka)
   leaf(w, h, draw, rgb) {

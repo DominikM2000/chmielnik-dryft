@@ -9,7 +9,6 @@ Gra jest do użytku prywatnego, niekomercyjnego (wymaga tego licencja modelu F34
 
 ## Mapa
 - Drogi, budynki, lasy: © autorzy OpenStreetMap, licencja ODbL, https://www.openstreetmap.org/copyright
-- Wysokości terenu: Terrain Tiles (Mapzen / AWS Open Data)
 
 ## Tekstury i niebo
 - Poly Haven, CC0, https://polyhaven.com (śnieg, asfalt, tynk, deski, dżins, skóra, kora, gałązki jodły)
@@ -19,3 +18,7 @@ Gra jest do użytku prywatnego, niekomercyjnego (wymaga tego licencja modelu F34
 - PeerJS, MIT
 
 BMW jest znakiem towarowym BMW AG. Gra nie jest z nią powiązana.
+
+## Dane GUGiK (geoportal.gov.pl)
+
+Rzeźba terenu (NMT), ortofotomapa oraz budynki i lasy (BDOT10k): Główny Urząd Geodezji i Kartografii, dane publiczne udostępniane bezpłatnie. Dane przetworzono na potrzeby gry. Mniejsze budynki spoza BDOT10k i drogi: OpenStreetMap (ODbL).
