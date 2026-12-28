@@ -33,12 +33,30 @@ const World = {
     const n = this.GN; let u = clamp((x + this.half) / this.st, 1, n - 3.001), v = clamp((z + this.half) / this.st, 1, n - 3.001); const i = u | 0, j = v | 0; u -= i; v -= j;
     const b = t => { const s = 1 - t; return [s * s * s / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (3 * s * s * s - 6 * s * s + 4) / 6, t * t * t / 6]; }, a = b(u), c = b(v); let r = 0; for (let q = 0; q < 4; q++) { const k = (j + q - 1) * n + i - 1; r += c[q] * (a[0] * this.E[k] + a[1] * this.E[k + 1] + a[2] * this.E[k + 2] + a[3] * this.E[k + 3]); } return r;
   },
+  // rozwalone zaspy: siatka co 0,5 m, 0 = cała, 1 = rozjechana
+  sm: new Map(),
+  smAt(x, z) { const u = (x + this.half) * 2, v = (z + this.half) * 2, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, g = (p, q) => this.sm.get((j + q) * 32768 + i + p) || 0; return (g(0, 0) * (1 - a) + g(1, 0) * a) * (1 - b) + (g(0, 1) * (1 - a) + g(1, 1) * a) * b; },
+  // auto pcha śnieg przodem (albo bokiem, tyłem); zwraca ile śniegu właśnie rozbiło
+  plow(car) {
+    const sp = Math.hypot(car.vx, car.vz); if (sp < 1.2 || car.tum) return 0; const S = car.spec, c = Math.cos(car.yaw), s = Math.sin(car.yaw), ux = car.vx / sp, uz = car.vz / sp, o = this._pl || (this._pl = {}); let vol = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const la = S.wb / 2 + S.front, lb = -S.wb / 2 - S.rear;
+    for (let l = lb; l <= la + .01; l += (la - lb) / 10) for (let w = -1; w <= 1.01; w += .5) { const x = car.x + l * c + w * s + ux * .5, z = car.z - l * s + w * c + uz * .5, i = Math.round((x + this.half) * 2), j = Math.round((z + this.half) * 2), k = j * 32768 + i; if (this.sm.has(k)) continue; const gx = i / 2 - this.half, gz = j / 2 - this.half; this.info(gx, gz, o); if (o.d <= 0 || o.d > 2.9 || !(o.bk > .02)) continue; this.sm.set(k, 1); vol += o.bk; x0 = Math.min(x0, gx); x1 = Math.max(x1, gx); z0 = Math.min(z0, gz); z1 = Math.max(z1, gz); }
+    if (vol) this.dent(x0 - .6, x1 + .6, z0 - .6, z1 + .6); return vol;
+  },
+  // przelicza tylko wierzchołki terenu w podanym prostokącie
+  dent(x0, x1, z0, z1) {
+    const C = this.C, o = this._dn || (this._dn = {}); for (let b = Math.floor((z0 - 1.3) / C); b <= Math.floor((z1 + 1.3) / C); b++) for (let a = Math.floor((x0 - 1.3) / C); a <= Math.floor((x1 + 1.3) / C); a++) { const h = this.chunks.get(a + ',' + b); if (!h) continue; const N = [10, 32, 80][h.lod], st = C / N, M = N + 3, A = h.m.geometry.attributes, P = A.position.array, Q = A.normal.array, cx = a * C, cz = b * C; let ch = false;
+      for (let j = clamp(Math.floor((z0 - cz) / st), 0, N); j <= clamp(Math.ceil((z1 - cz) / st), 0, N); j++) for (let i = clamp(Math.floor((x0 - cx) / st), 0, N); i <= clamp(Math.ceil((x1 - cx) / st), 0, N); i++) { const x = cx + i * st, z = cz + j * st, k = (j + 1) * M + i + 1, nx = this.ground(x - st, z, o) - this.ground(x + st, z, o), nz = this.ground(x, z - st, o) - this.ground(x, z + st, o), L = Math.hypot(nx, 2 * st, nz); P[k * 3 + 1] = this.ground(x, z, o); Q[k * 3] = nx / L; Q[k * 3 + 1] = 2 * st / L; Q[k * 3 + 2] = nz / L; ch = true; }
+      if (ch) { A.position.needsUpdate = true; A.normal.needsUpdate = true; } }
+  },
   // poszerza drogi tam, gdzie jest miejsce; przy ciasno stojących domach zostaje szerokość z mapy
   widen() {
     const { X, Z, R, W } = this, n = X.length; for (let i = 0; i < n; i++) W[i] = this.HW2[this.roads[R[i]].c];
     for (const b of this.B) b.p.forEach((p, k) => { const q = b.p[(k + 1) % b.p.length], m = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]))); for (let e = 0; e < m; e++) { const x = p[0] + (q[0] - p[0]) * e / m, z = p[1] + (q[1] - p[1]) * e / m, L = this.cell[clamp(Math.floor((z + this.half) / this.gc), 0, this.gn - 1) * this.gn + clamp(Math.floor((x + this.half) / this.gc), 0, this.gn - 1)]; if (!L) continue; for (const i of L) { const ex = X[i + 1] - X[i], ez = Z[i + 1] - Z[i], t = clamp(((x - X[i]) * ex + (z - Z[i]) * ez) / (ex * ex + ez * ez || 1), 0, 1), a = Math.max(this.HW[this.roads[R[i]].c], Math.hypot(x - X[i] - t * ex, z - Z[i] - t * ez) - 1); if (a < W[i]) W[i] = a; if (a < W[i + 1]) W[i + 1] = a; } } });
     const lim = (i, j) => { if (R[i] === R[j]) W[i] = Math.min(W[i], W[j] + Math.hypot(X[i] - X[j], Z[i] - Z[j]) * .05); }; for (let i = 1; i < n; i++) lim(i, i - 1); for (let i = n - 2; i >= 0; i--) lim(i, i + 1);
     for (const r of this.roads) r.hw = this.HW2[r.c];
+    // place z ortofotomapy + wycięcie zmyślonych alejek, które szły środkiem parkingów
+    this.parks.forEach(p => { p.t = 0; }); for (const q of window.PLAC) { const p = []; for (let i = 1; i < q.length; i += 2) p.push([q[i] / 10, q[i + 1] / 10]); p.t = q[0]; p.neu = 1; this.parks.push(p); const x = p.map(a => a[0]), z = p.map(a => a[1]), g = v => clamp(Math.floor((v + this.half) / this.gc), 0, this.gn - 1), i = this.parks.length - 1; for (let b = g(Math.min(...z) - 17); b <= g(Math.max(...z) + 17); b++) for (let a = g(Math.min(...x) - 17); a <= g(Math.max(...x) + 17); a++) { const k = b * this.gn + a; this.pcell.has(k) || this.pcell.set(k, []); this.pcell.get(k).push(i); } }
+    const inP = (x, z) => { const l = this.pcell.get(clamp(Math.floor((z + this.half) / this.gc), 0, this.gn - 1) * this.gn + clamp(Math.floor((x + this.half) / this.gc), 0, this.gn - 1)); return !!l && l.some(i => this.polyD(this.parks[i], x, z) < .3); }, cut = new Set(); for (let i = 0; i < n - 1; i++) if (R[i] === R[i + 1] && this.roads[R[i]].c >= 2 && inP(X[i], Z[i]) && inP(X[i + 1], Z[i + 1]) && inP((X[i] + X[i + 1]) / 2, (Z[i] + Z[i + 1]) / 2)) cut.add(i); if (cut.size) this.cell.forEach((l, k) => { if (l && l.some(i => cut.has(i))) { l = l.filter(i => !cut.has(i)); this.cell[k] = l.length ? l : null; } }); this.cut = cut;
   },
   polyD(p, x, z) { let d = 1e9, ins = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j], ex = b[0] - a[0], ez = b[1] - a[1], t = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez), 0, 1), dx = x - a[0] - t * ex, dz = z - a[1] - t * ez; d = Math.min(d, dx * dx + dz * dz); if ((a[1] > z) !== (b[1] > z) && x < ex * (z - a[1]) / ez + a[0]) ins = !ins; } d = Math.sqrt(d); return ins ? -d : d; },
   // d: odległość od krawędzi jezdni (ujemna = na jezdni), lat: odległość od osi, y: wysokość gruntu
@@ -46,10 +64,10 @@ const World = {
     const g = clamp(Math.floor((z + this.half) / this.gc), 0, this.gn - 1) * this.gn + clamp(Math.floor((x + this.half) / this.gc), 0, this.gn - 1), L = this.cell[g]; let best = 60, sw = 0, sy = 0; o.lat = 99; o.hw = 3; o.c = 9; o.dRoad = 60; o.tx = 1; o.tz = 0;
     if (L) { const X = this.X, Z = this.Z, Y = this.Y; let cr = -1, cd = 1e9, cy = 0, cs = 0, ci = 0, cw = 3; const flush = () => { if (cr < 0) return; const r = this.roads[cr], dl = Math.sqrt(cd), d = dl - cw, q = Math.max(d, 0); if (q < 9) { const f = 1 - q / 9, w = f * f * (3 - 2 * f) / (.25 + cd / (cw * cw)); sw += w; sy += w * cy; } if (d < best) { best = d; o.lat = cs * dl; o.hw = cw; o.c = r.c; o.i = ci; o.cx = X[ci]; o.cz = Z[ci]; const ax = X[ci + 1] - X[ci], az = Z[ci + 1] - Z[ci], l = Math.hypot(ax, az) || 1; o.tx = ax / l; o.tz = az / l; } };
       for (let q = 0; q < L.length; q++) { const i = L[q], r = this.R[i]; if (r !== cr) { flush(); cr = r; cd = 1e9; } const ax = X[i], az = Z[i], ex = X[i + 1] - ax, ez = Z[i + 1] - az, px = x - ax, pz = z - az; let t = (px * ex + pz * ez) / (ex * ex + ez * ez); t = t < 0 ? 0 : t > 1 ? 1 : t; const dx = px - t * ex, dz = pz - t * ez, d = dx * dx + dz * dz; if (d < cd) { cd = d; cy = Y[i] + t * (Y[i + 1] - Y[i]); cw = this.W[i] + t * (this.W[i + 1] - this.W[i]); cs = ex * pz - ez * px > 0 ? 1 : -1; ci = i; } } flush(); o.dRoad = best; }
-    const P = this.pcell.get(g); let dp = 60; if (P) for (const i of P) dp = Math.min(dp, this.polyD(this.parks[i], x, z)); if (dp < best) { o.c = dp < 0 && best > 0 ? 5 : o.c; }
+    const P = this.pcell.get(g); let dp = 60; if (P) for (const i of P) dp = Math.min(dp, this.polyD(this.parks[i], x, z)); if (dp < best) { o.c = dp < 0 && best > 0 ? 5 : o.c; } o.pl = clamp(-dp / .8, 0, 1) * clamp(best / 1.2, 0, 1);
     const d = o.d = Math.min(best, dp), w0 = sstep(0, 9, Math.max(best, 0)) * 1.2 + 1e-4; let y = (sy + w0 * this.dem(x, z)) / (sw + w0);
     if (d > 0) { const n = vnoise(x * .9, z * .9), big = o.c === 3 ? .22 : o.c === 2 ? .45 : 1, m = o.c < 2 && dp > 7 ? sstep(.32, .5, vnoise(x * .013 + 9, z * .013)) : 0;
-      y += big * ((d < .9 ? sstep(0, .9, d) * (.30 + .28 * n) : lerp(.30 + .28 * n, .16 + .1 * n, sstep(.9, 2, d))) - m * .85 * sstep(1.2, 2.7, d) * sstep(5.4, 3.5, d)) + sstep(3, 9, d) * ((vnoise(x * .22, z * .22) - .5) * .4 + .2); o.ditch = m && d > 1.4 && d < 5; } else o.ditch = false;
+      let bk = big * (d < .9 ? sstep(0, .9, d) * (.30 + .28 * n) : lerp(.30 + .28 * n, .16 + .1 * n, sstep(.9, 2, d))); o.bk = bk; if (this.sm.size && d < 3) bk *= 1 - .88 * this.smAt(x, z); y += bk - big * (m * .5 * sstep(1.2, 2.9, d) * sstep(5.4, 3.5, d)) + sstep(3, 9, d) * ((vnoise(x * .22, z * .22) - .5) * .4 + .2); o.ditch = m && d > 1.4 && d < 5; } else { o.ditch = false; o.bk = 0; }
     o.y = y; return o;
   },
   _o: {}, ground(x, z, o) { return this.info(x, z, o || this._o).y; },
@@ -59,8 +77,8 @@ const World = {
     mat.userData.u = { tAs: { value: tex.asD }, tAsN: { value: tex.asN }, tSn: { value: tex.snowD }, tSnN: { value: tex.snowN }, tLamp: { value: this.lampMap() }, tPh: { value: tex.photo }, uFar: { value: this.treeR - 30 }, uLamp: { value: 1 }, uCond: { value: 0 } };
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, mat.userData.u);
-      s.vertexShader = 'attribute vec3 aInfo;varying vec3 vI;varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvI=aInfo;vWP=position;');
-      s.fragmentShader = `varying vec3 vI;varying vec3 vWP;uniform sampler2D tAs,tAsN,tSn,tSnN,tLamp;uniform sampler2D tPh;uniform float uFar;uniform float uLamp,uCond;
+      s.vertexShader = 'attribute vec3 aInfo;attribute float aP;varying float vP;varying vec3 vI;varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvI=aInfo;vP=aP;vWP=position;');
+      s.fragmentShader = `varying float vP;varying vec3 vI;varying vec3 vWP;uniform sampler2D tAs,tAsN,tSn,tSnN,tLamp;uniform sampler2D tPh;uniform float uFar;uniform float uLamp,uCond;
 float gAs,gPk,gD;
 float h21(vec2 p){p=mod(p,251.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
@@ -72,7 +90,7 @@ float n1=fb(w*.13),n2=fb(w*1.7),n3=fb(w*vec2(.5)+20.);
 float ins=1.-smoothstep(-.9,.15,gD+(n2-.5)*.8);
 float rd=1.-smoothstep(vI.z-.5,vI.z+.3,l);float lc=vI.z>3.33?vI.z*.5:0.;
 float lw=(vn(w*.07)-.5)*.34+(vn(w*.31+4.)-.5)*.12;l+=lw;float dN=fb(w*4.3);float rut=vI.z>3.33?max(exp(-pow((l-lc+.74)/.33,2.)),exp(-pow((l-lc-.74)/.33,2.))):exp(-pow((l-.76)/.36,2.));
-float base=rut*rd*.62+n1*.42+(vn(w*1.1)-.5)*.22;
+rut*=(1.-vP)*(1.-smoothstep(1.25,1.9,length(vec2(dFdx(vI.x),dFdy(vI.x)))/max(length(vec2(length(dFdx(vWP.xz)),length(dFdy(vWP.xz)))),1e-5)));float base=rut*rd*.62+n1*.42+(vn(w*1.1)-.5)*.22;base=mix(base,n1*.42+vn(w*.13+7.)*.5+vn(vec2(w.x*.5+w.y*.9,w.y*.5-w.x*.12)*.9)*.22+.14,vP);
 gAs=ins*(uCond>1.5?smoothstep(.12,.32,base+.1):uCond>.5?smoothstep(.95,1.2,base)*.5:smoothstep(.70,.86,base+(dN-.5)*.55+(n2-.5)*.18)*.78);
 gPk=ins;
 vec3 sn=mix(texture2D(tSn,w*.12).rgb,texture2D(tSn,w.yx*.043+.3).rgb,.5)*1.95;
@@ -104,13 +122,13 @@ float sp=h21(floor(mod(vWP.xz,40.)*90.));vec3 vd=normalize(cameraPosition-vWP);
     return mat;
   },
   chunk(cx, cz, N) {
-    const C = this.C, st = C / N, M = N + 3, P = new Float32Array(M * M * 3), I = new Float32Array(M * M * 3), Nn = new Float32Array(M * M * 3), idx = new Uint16Array((M - 1) * (M - 1) * 6), W = N + 3, H = new Float32Array(W * W), o = this._c || (this._c = {}), J = new Float32Array(W * W * 3); let q = 0;
-    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = j * W + i; H[k] = this.ground(cx + (i - 1) * st, cz + (j - 1) * st, o); J[k * 3] = o.lat; J[k * 3 + 1] = o.d; J[k * 3 + 2] = o.hw; }
+    const C = this.C, st = C / N, M = N + 3, P = new Float32Array(M * M * 3), I = new Float32Array(M * M * 3), Nn = new Float32Array(M * M * 3), idx = new Uint16Array((M - 1) * (M - 1) * 6), W = N + 3, H = new Float32Array(W * W), o = this._c || (this._c = {}), J = new Float32Array(W * W * 3), JP = new Float32Array(W * W), IP = new Float32Array(M * M); let q = 0;
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = j * W + i; H[k] = this.ground(cx + (i - 1) * st, cz + (j - 1) * st, o); J[k * 3] = o.lat; J[k * 3 + 1] = o.d; J[k * 3 + 2] = o.hw; JP[k] = o.pl || 0; }
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
       const ii = clamp(i, 1, N + 1), jj = clamp(j, 1, N + 1), k = j * M + i, h = jj * W + ii, sk = ii !== i || jj !== j; P[k * 3] = cx + (ii - 1) * st; P[k * 3 + 1] = H[h] - (sk ? 1.4 : 0); P[k * 3 + 2] = cz + (jj - 1) * st;
-      const nx = H[h - 1] - H[h + 1], nz = H[h - W] - H[h + W], L = Math.hypot(nx, 2 * st, nz); Nn[k * 3] = nx / L; Nn[k * 3 + 1] = 2 * st / L; Nn[k * 3 + 2] = nz / L; I[k * 3] = J[h * 3]; I[k * 3 + 1] = J[h * 3 + 1]; I[k * 3 + 2] = J[h * 3 + 2];
+      const nx = H[h - 1] - H[h + 1], nz = H[h - W] - H[h + W], L = Math.hypot(nx, 2 * st, nz); Nn[k * 3] = nx / L; Nn[k * 3 + 1] = 2 * st / L; Nn[k * 3 + 2] = nz / L; I[k * 3] = J[h * 3]; I[k * 3 + 1] = J[h * 3 + 1]; I[k * 3 + 2] = J[h * 3 + 2]; IP[k] = JP[h];
       if (i < M - 1 && j < M - 1) { idx[q++] = k; idx[q++] = k + M; idx[q++] = k + 1; idx[q++] = k + 1; idx[q++] = k + M; idx[q++] = k + M + 1; } }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(Nn, 3)); g.setAttribute('aInfo', new T.BufferAttribute(I, 3)); const uv = new Float32Array(M * M * 2); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(idx, 1)); const m = new T.Mesh(g, this.groundMat); m.receiveShadow = true; return m;
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(Nn, 3)); g.setAttribute('aInfo', new T.BufferAttribute(I, 3)); g.setAttribute('aP', new T.BufferAttribute(IP, 1)); const uv = new Float32Array(M * M * 2); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(idx, 1)); const m = new T.Mesh(g, this.groundMat); m.receiveShadow = true; return m;
   },
   // doładowywanie terenu i lasu wokół kamery; budget = ile kawałków na klatkę
   stream(x, z, budget = 1) {
@@ -159,7 +177,7 @@ float sp=h21(floor(mod(vWP.xz,40.)*90.));vec3 vd=normalize(cameraPosition-vWP);
     const L = this.lamps, o = {};
     const near = new Map(), add = (x, z, a) => { const gi = Math.floor(x / 27), gj = Math.floor(z / 27); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const l of near.get((gi + i) + ',' + (gj + j)) || []) if ((l.x - x) ** 2 + (l.z - z) ** 2 < 700) return; { const k = gi + ',' + gj; near.has(k) || near.set(k, []); near.get(k).push({ x, z }); } const y = this.ground(x, z); L.push({ x, y, z, a, hx: x + Math.cos(a) * 1.7, hz: z - Math.sin(a) * 1.7, hy: y + 8.2 }); this.addCirc({ x, z, r: .15 }); };
     for (const r of this.roads) { if (r.c >= 2) continue; const step = r.c === 0 ? 8 : 14; for (let i = r.s + 3; i < r.s + r.n - 2; i += step) { const x0 = this.X[i], z0 = this.Z[i]; if (!this.nearBld(x0, z0, r.c ? 28 : 42)) continue; let tx = this.X[i + 1] - x0, tz = this.Z[i + 1] - z0; const l = Math.hypot(tx, tz); tx /= l; tz /= l; for (const s of [1, -1]) { const x = x0 - tz * s * (r.hw + 1.3), z = z0 + tx * s * (r.hw + 1.3); if (this.info(x, z, o).d < .9 || this.inBld(x, z, 1)) continue; add(x, z, Math.atan2(-(z0 - z), x0 - x)); break; } } }
-    for (const p of this.parks) for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], l = Math.hypot(a[0] - b[0], a[1] - b[1]); if (l < 18) continue; const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; let nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l; if (this.polyD(p, mx + nx * 2, mz + nz * 2) < 0) { nx = -nx; nz = -nz; } if (this.info(mx + nx * 1.3, mz + nz * 1.3, o).d > .6) add(mx + nx * 1.3, mz + nz * 1.3, Math.atan2(nz, -nx)); }
+    for (const p of this.parks) for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], l = Math.hypot(a[0] - b[0], a[1] - b[1]); if (l < 18 || p.t) continue; const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; let nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l; if (this.polyD(p, mx + nx * 2, mz + nz * 2) < 0) { nx = -nx; nz = -nz; } if (this.info(mx + nx * 1.3, mz + nz * 1.3, o).d > .6) add(mx + nx * 1.3, mz + nz * 1.3, Math.atan2(nz, -nx)); }
   },
   // mapa światła latarni z daleka (jeden bajt na piksel)
   lampMap() { const w = 4096, S = 2 * this.half, D = new Uint8Array(w * w), r = 19 / S * w; for (const l of this.lamps) { const px = (l.hx / S + .5) * w - .5, py = (l.hz / S + .5) * w - .5; for (let j = Math.max(0, Math.ceil(py - r)); j <= Math.min(w - 1, py + r); j++) for (let i = Math.max(0, Math.ceil(px - r)); i <= Math.min(w - 1, px + r); i++) { const q = 1 - Math.hypot(i - px, j - py) / r; if (q > 0) { const k = j * w + i; D[k] = Math.min(255, D[k] + 200 * q * q); } } } const t = new T.DataTexture(D, w, w, T.RedFormat); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; },
@@ -174,8 +192,8 @@ float sp=h21(floor(mod(vWP.xz,40.)*90.));vec3 vd=normalize(cameraPosition-vWP);
 
 
   // ---- budynki
-  loadBld() {
-    this.B = CHMIELNIK.bl.map((b, bi) => { const p = []; for (let i = 2; i < b.length; i += 2) p.push([b[i] / 10, b[i + 1] / 10]); let A = 0, cx = 0, cz = 0; p.forEach((a, i) => { const q = p[(i + 1) % p.length]; A += a[0] * q[1] - q[0] * a[1]; cx += a[0] / p.length; cz += a[1] / p.length; }); if (A < 0) p.reverse(); const br = CHMIELNIK.br[bi]; return { bi, e: br[0] / 10, rise: br[1] / 10, col: br[2], t: b[0], l: b[1], p, A: Math.abs(A / 2), cx, cz }; }).filter(b => this.info(b.cx, b.cz).d > 1 && b.p.every(a => this.info(a[0], a[1]).dRoad > .3));
+  loadBld() { const f = window.STA; this.sta = []; for (let i = 0; i < f.length; i += 2) this.sta.push([f[i] / 10, f[i + 1] / 10]);
+    this.B = CHMIELNIK.bl.map((b, bi) => { const p = []; for (let i = 2; i < b.length; i += 2) p.push([b[i] / 10, b[i + 1] / 10]); let A = 0, cx = 0, cz = 0; p.forEach((a, i) => { const q = p[(i + 1) % p.length]; A += a[0] * q[1] - q[0] * a[1]; cx += a[0] / p.length; cz += a[1] / p.length; }); if (A < 0) p.reverse(); const br = CHMIELNIK.br[bi]; return { bi, e: br[0] / 10, rise: br[1] / 10, col: br[2], t: b[0], l: b[1], p, A: Math.abs(A / 2), cx, cz }; }).filter(b => this.polyD(this.sta, b.cx, b.cz) > 0 && this.info(b.cx, b.cz).d > 1 && b.p.every(a => this.info(a[0], a[1]).dRoad > .3));
     this.B.forEach(b => { const x = b.p.map(a => a[0]), z = b.p.map(a => a[1]); for (let j = Math.floor((Math.min(...z) - 3) / 16); j <= Math.floor((Math.max(...z) + 3) / 16); j++) for (let i = Math.floor((Math.min(...x) - 3) / 16); i <= Math.floor((Math.max(...x) + 3) / 16); i++) { const k = i + ',' + j; this.blds.has(k) || this.blds.set(k, []); this.blds.get(k).push(b); } });
   },
   inBld(x, z, m) { const l = this.blds.get(Math.floor(x / 16) + ',' + Math.floor(z / 16)); return !!l && l.some(b => this.polyD(b.p, x, z) < m); },

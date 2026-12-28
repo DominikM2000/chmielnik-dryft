@@ -82,7 +82,7 @@ class Car {
     for (const ax of [0, 1]) { const q = this.arb[ax] * (this.comp[ax * 2] - this.comp[ax * 2 + 1]); F[ax * 2] += q; F[ax * 2 + 1] -= q; }
     let SF = 0, SP = 0, SR = 0; for (let i = 0; i < 4; i++) { F[i] = clamp(F[i], 0, 26000); SF += F[i]; SP += F[i] * this.wp[i][0]; SR -= F[i] * this.wp[i][1]; }
     this.vy += (SF / this.m - g) * dt; this.y += this.vy * dt; this.vp += (SP + this.FX * this.hcg) / this.Ip * dt; this.pitch += this.vp * dt; this.vr += (SR - this.FZ * this.hcg) / this.Ir * dt; this.roll += this.vr * dt; this.pitch = clamp(this.pitch, -.6, .6); this.roll = clamp(this.roll, -.6, .6);
-    { const S = this.wyS, q = this.wp, gr = -(S[1] + S[3] - S[0] - S[2]) / 2 / (q[1][1] - q[0][1]); this.airT = SF < 60 ? (this.airT || 0) + dt : 0; this.cf = Math.min(1, SF / (this.m * g)); if (this.canRoll && (Math.abs(this.roll - gr) > .38 || this.airT > .22)) { this.startTumble(); return; } }
+    { const S = this.wyS, q = this.wp, gr = -(S[1] + S[3] - S[0] - S[2]) / 2 / (q[1][1] - q[0][1]); this.airT = SF < 60 ? (this.airT || 0) + dt : 0; this.cf = Math.min(1, SF / (this.m * g)); if (this.canRoll && (Math.abs(this.roll - gr) > .46 || this.airT > .3)) { this.startTumble(); return; } }
     let FX = 0, FZ = 0, MZ = 0; const brkF = this.brk * 3000, brkR0 = this.brk * 1300;
     const vden = [], fx = [], fk = [];
     for (let i = 0; i < 4; i++) {
@@ -94,7 +94,7 @@ class Car {
       let Fx = q * sx / sxp, Fy = q * sy / syp; this.slip[i] = Math.hypot(R - vx, vy) * (S > .7 ? 1 : S / .7 * .5);
       if (inp.abs && this.brk > .05) { const lock = sx < -.16 && Math.abs(vx) > 1.5; this.absF[i] = clamp(this.absF[i] + (lock ? -dt * 22 : dt * 7), .08, 1); if (lock && front) this.absOn = .2; } else this.absF[i] = 1;
       fx[i] = Fx; fk[i] = (q / sxp) * TR * TR / den;
-      const o = this.sinfo[i]; let rr = .013 * N; const on = F[i] > 50; if (o.d > .1 && on) rr += 260 + 170 * Math.min(o.d, 2) * Math.abs(vl); const dig = this.canRoll && on && o.d > .5 ? sstep(7.5, 11, Math.abs(vr)) * 1.3 * N : 0; const rf = -clamp(vl * 400, -rr, rr); 
+      const o = this.sinfo[i]; let rr = .013 * N; const on = F[i] > 50; if (o.d > .1 && on) rr += 170 + 13 * Math.min(o.d, 2) * Math.abs(vl); const dig = this.canRoll && on && o.d > .5 ? sstep(7.5, 11, Math.abs(vr)) * 1.3 * N : 0; const rf = -clamp(vl * 400, -rr, rr); 
       const lx = Fx * cd + Fy * sd + rf, lz = -Fx * sd + Fy * cd - (o.d > .1 && on ? clamp(vr * 160, -1800, 1800) + Math.sign(vr) * dig : 0);
       FX += lx; FZ += lz; MZ += pz * lx - px * lz;
     }
@@ -137,6 +137,8 @@ class Car {
     const rn = rz * nx - rx * nz, im = 1 / this.m, k = im + rn * rn / this.Iz, j = -(1 + rest) * vn / k * share; const tx = -nz, tz = nx, vt = vx * tx + vz * tz, rt = rz * tx - rx * tz, jt = clamp(-vt / (im + rt * rt / this.Iz) * share, -.3 * j, .3 * j);
     this.vx += (nx * j + tx * jt) * im; this.vz += (nz * j + tz * jt) * im; this.r += (rn * j + rt * jt) / this.Iz; const f = -vn; if (f > this.hitForce) { this.hitForce = f; this.hitX = px; this.hitZ = pz; } if (this.canRoll && !this.tum && f > 8.5) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw), side = nx * s + nz * c; if (Math.abs(side) > .6) { this.vy = Math.min(f * .16, 2.4); this.startTumble(-Math.sign(side) * Math.min(f * .28, 4.2)); } } else if (this.tum) this.tum.v.set(this.vx, this.tum.v.y, this.vz); return f;
   }
+  // przebicie zaspy: zabiera trochę prędkości, ale nie zatrzymuje
+  plow() { const v = World.plow(this); if (v) { const k = 1 - Math.min(.07 * v / Math.max(this.speed, 4) * 2.2, .22); this.vx *= k; this.vz *= k; } return this.plowed = v; }
   circlesW() { const S = this.spec, c = Math.cos(this.yaw), s = Math.sin(this.yaw), l = S.wb / 2 + S.front - S.w, l2 = -(S.wb / 2 + S.rear - S.w); return [l, (l + l2) / 2 + .7, (l + l2) / 2 - .7, l2].map(p => [this.x + p * c, this.z - p * s]); }
   collide() { const r = this.spec.w; for (const [x, z] of this.circlesW()) { const h = World.hit(x, z, r); if (h) this.impulse(x - h.nx * r, z - h.nz * r, h.nx, h.nz, h.depth, .22); } }
   collideCar(o) { if ((o.x - this.x) ** 2 + (o.z - this.z) ** 2 > 36) return; const A = this.circlesW(), B = o.circlesW(), R = this.spec.w + o.spec.w; for (const a of A) for (const b of B) { const dx = a[0] - b[0], dz = a[1] - b[1], d = Math.hypot(dx, dz); if (d < R && d > .01) { const nx = dx / d, nz = dz / d; this.impulse(a[0] - nx * this.spec.w, a[1] - nz * this.spec.w, nx, nz, (R - d) * .5, .25, o.vx, o.vz, .6); return; } } }

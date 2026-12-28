@@ -38,6 +38,7 @@ const Snd = {
     if (c.shifted) { c.shifted = 0; this.burst(v.bass, 240, 1.5, .35, .07); }
   },
   hit(f) { this.burst(this.out, 260, .6, clamp(f / 9, .1, 1.4), .28, 'lowpass'); if (f > 3) this.burst(this.out, 1900, 1.2, clamp(f / 25, 0, .5), .2); },
+  snow(f) { this.burst(this.out, 170, .7, f * .8, .22, 'lowpass'); this.burst(this.out, 2600, .5, f * .16, .3); },
   thud(f) { this.burst(this.out, 110, .8, f, .16, 'lowpass'); },
   horn(on) { if (!this.ac) return; if (on && !this.hn) { const g = this.ac.createGain(); g.gain.value = .10; g.connect(this.out); g.connect(this.rev); this.hn = [415, 498].map(f => { const o = this.ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(g); o.start(); return o; }); } else if (!on && this.hn) { this.hn.forEach(o => o.stop()); this.hn = null; } },
   gong() { [880, 659, 880].forEach((f, i) => { const o = this.ac.createOscillator(), g = this.ac.createGain(), t = this.ac.currentTime + i * .28; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.22, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + .5); o.connect(g).connect(this.out); o.start(t); o.stop(t + .55); }); },
