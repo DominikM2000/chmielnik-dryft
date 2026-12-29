@@ -10,7 +10,7 @@ const Cop = {
     const s = store('pol') || {}; for (const k in this.pol) this.pol[k] = clamp(Math.round(+s[k]) || 0, 0, 1e7);
     { const p = this.pol; if (!p.w) { p.w = 1; p.p = Math.min(24, Math.floor(p.p / 10)); } /* dawniej jedna ucieczka dawała 10–50 pkt */ if (p.k >= this.KMAX) p.k = 0; p.r = Math.min(p.r, 5); p.l = p.r ? 0 : Math.min(p.l, 3); }
     const c = { nick: 'Policja', car: 'f34', eng: 'n54', diff: 'weld', tyre: 'win', paint: 'titan', rims: 'org', gruz: 0, plate: 'HPD 997' };
-    this.units = this.WAY.map(([w, l], i) => { const u = { i, cfg: c, car: new Car(c), buf: [], own: null, net: 0, off: 0, sh: 0, path: this.loop(this.chain(w, l)) }; u.car.place(...this.at(u, Date.now()).slice(0, 2), 0); u.car.sinfo = [{}, {}, {}, {}]; u.m = CarModel.build(c, { tex, simple: true }); this.dress(u.m); u.m.root.visible = false; scene.add(u.m.root); u.tag = this.label(); scene.add(u.tag); return u; });
+    this.units = this.WAY.map(([w, l], i) => { const kind = i ? 't4' : 'kia', D = CopCar.SP[kind], u = { i, cfg: c, kind, len: D.len, car: this.mkCar(c, D.geo), buf: [], own: null, net: 0, off: 0, sh: 0, path: this.loop(this.chain(w, l)) }; u.car.place(...this.at(u, Date.now()).slice(0, 2), 0); u.car.sinfo = [{}, {}, {}, {}]; u.m = CopCar.build(kind, c, tex); u.m.root.visible = false; scene.add(u.m.root); u.tag = this.label(); scene.add(u.tag); return u; });
     const b = this.box = document.createElement('div'); b.id = 'cop'; b.hidden = true; b.innerHTML = '<b>Policja</b><p></p><div><button type="button" id="copy"></button><button type="button" id="copn"></button></div>'; $('hud').append(b);
     for (const [id, ok] of [['copy', true], ['copn', false]]) $(id).onpointerdown = e => { e.preventDefault(); e.stopPropagation(); this.ans(ok); }; const h = this.hud = document.createElement('div'); h.id = 'cops'; $('hud').append(h); const n = this.cnt = document.createElement('div'); n.id = 'polc'; $('gta').append(n); this.count();
   },
@@ -31,28 +31,8 @@ const Cop = {
   },
   wrap: a => Math.atan2(Math.sin(a), Math.cos(a)),
   at(u, ms) { const P = u.path, t = (ms / 1000 + u.i * 97) % P.A[P.n]; let a = 0, b = P.n; while (b - a > 1) { const m = a + b >> 1; if (P.A[m] <= t) a = m; else b = m; } const k = (t - P.A[a]) / (P.A[a + 1] - P.A[a]), j = (a + 1) % P.n, dy = this.wrap(P.Y[j] - P.Y[a]); return [lerp(P.L[a][0], P.L[j][0], k), lerp(P.L[a][1], P.L[j][1], k), P.Y[a] + dy * k, lerp(P.V[a], P.V[j], k), dy / (P.A[a + 1] - P.A[a])]; },
-  // ---------- wygląd: srebrne BMW z niebieskim pasem, napisem i belką na dachu
-dress(m) {
-    // górna połowa obrazka: pas na boki, dolna: maska
-    const tx = this.tx ||= canvasTex(2048, 512, (g, w) => {
-      g.clearRect(0, 0, w, 512); g.textAlign = 'center'; g.textBaseline = 'middle'; const B = '#123f9c', W = '#f2f5f8';
-      g.fillStyle = W; g.fillRect(0, 78, w, 100); g.fillStyle = B; g.fillRect(0, 84, w, 88); for (const y of [88, 160]) for (let x = 0; x < w; x += 24) { g.fillStyle = W; g.fillRect(x, y, 12, 8); } g.fillStyle = B; g.fillRect(w * .5 - 215, 84, 430, 88); g.fillStyle = W; g.font = '700 84px Bahnschrift,Arial'; g.fillText('POLICJA', w * .5, 131);
-      g.fillStyle = B; g.beginPath(); g.moveTo(90, 500); g.lineTo(230, 262); g.lineTo(w - 230, 262); g.lineTo(w - 90, 500); g.closePath(); g.fill(); g.fillStyle = W; g.font = '700 150px Bahnschrift,Arial'; g.save(); g.translate(w / 2, 418); g.scale(1.75, .8); g.fillText('POLICJA', 0, 0); g.restore();
-    });
-    const geo = this.geo ||= (() => {
-      const P = [], N = [], U = [], x0 = .98, x1 = 2.3;
-      for (const q of m.panels) if (q.material === m.paint) { const g = q.geometry.index ? q.geometry.toNonIndexed() : q.geometry, a = g.attributes.position.array, b = g.attributes.normal.array; for (let i = 0; i < a.length; i += 9) {
-        const mn = o => Math.min(a[i + o], a[i + 3 + o], a[i + 6 + o]), mx = o => Math.max(a[i + o], a[i + 3 + o], a[i + 6 + o]), nz = (b[i + 2] + b[i + 5] + b[i + 8]) / 3, ny = (b[i + 1] + b[i + 4] + b[i + 7]) / 3, z = (a[i + 2] + a[i + 5] + a[i + 8]) / 3;
-        const side = mx(1) > .5 && mn(1) < 1.02 && Math.abs(nz) > .45 && Math.abs(z) > .6 && nz * z > 0, hood = !side && ny > .55 && mn(0) > x0 - .1 && mn(1) > .7 && Math.abs(z) < .8; if (!side && !hood) continue; const s = Math.sign(z);
-        for (let k = 0; k < 9; k += 3) { P.push(a[i + k] + b[i + k] * .004, a[i + k + 1] + b[i + k + 1] * .004, a[i + k + 2] + b[i + k + 2] * .004); N.push(b[i + k], b[i + k + 1], b[i + k + 2]); if (side) U.push(.5 + s * a[i + k] / 4.7, .5 + clamp((a[i + k + 1] - .5) / .5, .01, .99) * .5); else U.push(clamp(.5 - a[i + k + 2] / 1.62, 0, 1), clamp((x1 - a[i + k]) / (x1 - x0), .01, .99) * .5); } } }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); return g;
-    })();
-    const d = new T.Mesh(geo, this.dm ||= new T.MeshStandardMaterial({ map: tx, transparent: true, alphaTest: .4, roughness: .4, metalness: .1, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); d.receiveShadow = true; m.body.add(d);
-    // belka: niebieski, biały napis, czerwony, niebieski
-    const y = RIG.f34.roofY + .13, x = -.28, box = (w, h, l, mt, yy, z) => { const q = new T.Mesh(new T.BoxGeometry(w, h, l), mt); q.position.set(x, yy, z); m.body.add(q); return q; }, dark = new T.MeshStandardMaterial({ color: 0x15171a, roughness: .5 }); box(.2, .035, 1.2, dark, y, 0); for (const z of [-.42, .42]) box(.06, .1, .05, dark, y - .05, z);
-    const sg = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#eef2f5'; g.fillRect(0, 0, w, h); g.fillStyle = '#123f9c'; g.font = '700 50px Bahnschrift,Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('POLICJA', w / 2, h / 2 + 3, w - 16); }); box(.2, .11, .42, new T.MeshBasicMaterial({ map: sg, color: 0xb8bec6 }), y + .07, .12);
-    m.lb = [[.465, .27, 0x0d2c86, 0x6fa0ff, 0x2a62ff], [-.465, .27, 0x0d2c86, 0x6fa0ff, 0x2a62ff], [-.21, .22, 0x6a0c0c, 0xff5a48, 0]].map(([z, l, off, on, gl]) => { const mt = new T.MeshBasicMaterial({ color: off }); box(.21, .115, l, mt, y + .07, z); let f = null; if (gl) { f = new T.Sprite(Gfx.flare(World.glowTex(), gl)); f.position.set(x, y + .1, z); f.scale.setScalar(2.6); f.visible = false; m.body.add(f); } return { mt, f, on, off }; });
-  },
+  // jeździ jak dotąd, ale wymiary do zderzeń i rozstaw kół są od Kii albo T4 (osobny plik: cop-model.js)
+  mkCar(c, geo) { const old = CARS.f34; CARS.f34 = { ...old, ...geo }; try { return new Car(c); } finally { CARS.f34 = old; } },
   label() { const t = canvasTex(512, 96, (g, w) => { g.font = '700 50px Bahnschrift,Arial'; g.fillStyle = 'rgba(11,63,158,.85)'; g.beginPath(); g.roundRect(120, 8, w - 240, 78, 14); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Bagiety', w / 2, 50); }), s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false, transparent: true, fog: false, sizeAttenuation: false, toneMapped: false })); s.scale.set(.19, .0356, 1); s.renderOrder = 9; s.visible = false; return s; },
   // na mapkach: niebieska strzałka, w pościgu miga
   dots(f) { for (const u of this.units) f(u.car.x, u.car.z, u.car.yaw, u.ph > 0 && u.ph < 4); },
@@ -92,7 +72,7 @@ dress(m) {
     // blachy się nie przenikają: radiowóz odsuwa się bardziej, ja mniej
     if (u.own) {
       const o = u.own, q = o.lean ? .45 : .2, off = (nx, nz, p) => { me.x += nx * p * q; me.z += nz * p * q; u.car.x -= nx * p * (1 - q); u.car.z -= nz * p * (1 - q); };
-      if (Math.cos(u.car.yaw - me.yaw) > .8) { const c = Math.cos(me.yaw), s = Math.sin(me.yaw), dx = u.car.x - me.x, dz = u.car.z - me.z, f = dx * c - dz * s, l = dx * s + dz * c, pl = 1.84 - Math.abs(l), pf = 4.45 - Math.abs(f); if (pl > 0 && pf > 0) { if (pl < pf) { const g = -(Math.sign(l) || 1); off(s * g, c * g, pl); } else { const g = -(Math.sign(f) || 1); off(c * g, -s * g, pf); } } }
+      if (Math.cos(u.car.yaw - me.yaw) > .8) { const c = Math.cos(me.yaw), s = Math.sin(me.yaw), dx = u.car.x - me.x, dz = u.car.z - me.z, f = dx * c - dz * s, l = dx * s + dz * c, pl = .92 + u.car.spec.w - Math.abs(l), pf = 2.22 + u.len / 2 - Math.abs(f); if (pl > 0 && pf > 0) { if (pl < pf) { const g = -(Math.sign(l) || 1); off(s * g, c * g, pl); } else { const g = -(Math.sign(f) || 1); off(c * g, -s * g, pf); } } }
       else for (let k = 0; k < 3; k++) { const h = me.touchCar(u.car); if (!h) break; off(h.nx, h.nz, h.R - h.d); }
       o.x = u.car.x; o.z = u.car.z;
     }
