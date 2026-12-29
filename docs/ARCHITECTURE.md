@@ -31,6 +31,8 @@ There is no authentication or encryption: anyone who knows the topic can read or
 ## Shader warm-up
 `warm()` in `src/main.js` compiles every car, its transparent "ghost" version, reflections and name tags behind the loading screen. A material or light change that adds a new shader variant must be covered there, otherwise the game freezes for seconds when that variant first appears. `node tests/warmup.mjs` detects this.
 
+Chrome and Edge compile in parallel (`KHR_parallel_shader_compile`). Firefox does not, so there the warm-up runs one material at a time with a progress figure, and other players' cars are compiled later, only while the player is in the menu.
+
 Never switch lights on or off just for the warm-up: the number of lights is part of the shader.
 
 ## Release

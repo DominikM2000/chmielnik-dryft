@@ -28,6 +28,12 @@ Mostly not the network. The main thread froze for seconds while the GPU driver c
 
 `multiplayer.mjs`: all 9 checks passed. Control run without the `sweep()` fix dropped the other player after a freeze.
 
+## Firefox (found by Sebastian on 2026-12-29)
+The first pushed version (`f8e337a`) appeared to hang on "Rozgrzewka grafiki" in Firefox: over 50 s of blocked main thread, because Firefox has no parallel shader compilation. Fixed by compiling in small steps, dropping duplicate work, and moving friends' cars to the menu.
+
+Firefox 162, desktop quality, single runs: ready after 36 s with visible progress (main: 26 s, of which 13 s and 6 s frozen, plus 5 s more after ready). Pauses are now at most about 1.6 s. Emulated touch: ready after 20 s.
+Joining quickly in Firefox, before the menu work is done, can still cause a freeze when a friend brings a new car model.
+
 ## Known limits
 - Not tested on a real phone. Loading takes longer because the work moved there.
 - The remaining 0.5 s at "play" is probably engine sound synthesis (`synth` in `src/audio.js`).
