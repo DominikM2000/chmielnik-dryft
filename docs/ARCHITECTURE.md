@@ -1,0 +1,37 @@
+# Architecture
+
+Static site on GitHub Pages: plain JavaScript and three.js, no bundler, no package manager, no backend. `index.html` loads classic scripts in order, so files share one global scope and load order matters.
+
+## Files
+| File | Role |
+|---|---|
+| `src/main.js` | boot, main loop, input, cameras, effects, remote players, drift score |
+| `src/physics.js` | car, engine and tyre data, vehicle physics, collisions, damage, tow rope forces |
+| `src/net.js` | MQTT client, rooms, message routing, leaderboard, connection log |
+| `src/voice.js` | push-to-talk and open-mic voice |
+| `src/world.js`, `src/extras.js` | terrain, roads, buildings, map details |
+| `src/gfx.js`, `src/car-model.js` | rendering helpers, reflections, car models |
+| `src/ui.js`, `src/touch.js`, `src/gps.js`, `src/board.js` | menu and HUD, touch controls, phone and map, player table |
+| `src/audio.js` | synthesized sound |
+| `vendor/` | three.js bundle and assets packed as scripts (about 32 MB compressed) |
+
+## Main loop
+One `requestAnimationFrame` loop. Physics runs in fixed 1/240 s steps. Frame time is capped at 50 ms, so below 20 fps the game runs in slow motion.
+
+## Multiplayer
+- Transport: two public MQTT brokers (HiveMQ, EMQX) over WebSocket. Players connect to both. Events go through both and are deduplicated; positions, pings and voice use one broker that everybody shares when there is one.
+- Authority: each client simulates its own car. Others are interpolated 135 ms behind. Positions are sent 15 times a second while moving.
+- Collisions: the client that detects a hit computes it for both cars and sends the other one its impulse.
+- Room settings (time, surface, snow) belong to whoever has been in the room longest.
+- A player silent for 9 s is removed. Time when our own page was frozen does not count.
+- Leaderboard: a retained MQTT message merged by every client.
+
+There is no authentication or encryption: anyone who knows the topic can read or send messages, including voice and scores.
+
+## Shader warm-up
+`warm()` in `src/main.js` compiles every car, its transparent "ghost" version, reflections and name tags behind the loading screen. A material or light change that adds a new shader variant must be covered there, otherwise the game freezes for seconds when that variant first appears. `node tests/warmup.mjs` detects this.
+
+Never switch lights on or off just for the warm-up: the number of lights is part of the shader.
+
+## Release
+Bump `?v=NN` for every script in `index.html`. Clients compare the `net.js` version and reload themselves.

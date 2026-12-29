@@ -79,8 +79,8 @@ const Net = {
     if (!p) { if (this.peers.size > 40) return; this.peers.set(d.from, p = { seen: now, born: now, q: 60 }); NetLog.add('peer', d.from + ' ' + d.t); } p.q = Math.min(60, p.q + (now - p.seen) * .045); if (p.q < 1) return; p.q--; p.seen = now; if (d.t === 'cfg' && Number.isFinite(d.a)) p.born = Math.min(now, now - d.a * 1000);
     if (d.sv > 0 && d.sv < 4) p.sv = d.sv | 0; if (d.n) { const k = d.from + d.n; if (this.seen.has(k)) return; this.seen.add(k); if (this.seen.size > 1500) this.seen.delete(this.seen.values().next().value); } const f = this.on[d.t]; if (f) f(d);
   },
-  // co sekundę: kto zamilkł, ten wypada
-  sweep() { const now = performance.now(); for (const [id, p] of this.peers) if (now - p.seen > 9000) { this.peers.delete(id); NetLog.add('silent', id); this.on.bye({ from: id }); } },
+  // co sekundę: kto zamilkł, ten wypada. Gdy to nasza gra się przycięła, wiadomości czekają w kolejce, więc ten czas się nie liczy
+  sweep() { const now = performance.now(), gap = now - (this.sw || now); this.sw = now; if (gap > 2500) for (const p of this.peers.values()) p.seen = Math.min(now, p.seen + gap); for (const [id, p] of this.peers) if (now - p.seen > 9000) { this.peers.delete(id); NetLog.add('silent', id); this.on.bye({ from: id }); } },
   close() { if (this.live) this.send({ t: 'bye' }); const s = this.srv; this.srv = []; setTimeout(() => s.forEach(m => m.close()), 60); s.forEach(m => m.want = false); this.live = false; this.peers.clear(); this.code = ''; }
 };
 setInterval(() => { for (const m of Net.srv) m.ping(); }, 25000); setInterval(() => { if (!Net.live) return; if (Net.mask && Net.mask !== Net.sm) { Net.sm = Net.mask; Net.send({ t: 'sv' }); } if (!document.hidden) Net.sweep(); }, 1000);

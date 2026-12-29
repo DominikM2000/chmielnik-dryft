@@ -1,0 +1,27 @@
+// Two players in two browsers on two local MQTT brokers; nothing leaves this computer. Usage: node tests/multiplayer.mjs
+import { broker, client, serve, sleep } from './lib.mjs';
+const site = await serve(), slow = 1200, brokers = [await broker(), await broker({ delay: slow })];
+const open = await Promise.allSettled([client(site.url), client(site.url)]), all = open.filter(r => r.status === 'fulfilled').map(r => r.value);
+let failed = 0; const check = (name, ok, info = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${info}`); };
+try {
+  if (all.length < 2) throw open.find(r => r.status === 'rejected').reason; const [A, B] = all, both = f => Promise.all([f(A), f(B)]);
+  await both(p => p.run(`Net.URL=${JSON.stringify(brokers.map(b => b.url))}`));
+  const code = await A.run(`cfg.nick='TestA';await UI.net(()=>Net.create(),'mk','x');camMode=1;return Net.code`); await B.run(`cfg.nick='TestB';await UI.net(()=>Net.join('${code}'),'jn','x');camMode=1`);
+  const seen = await both(p => p.run(`const t=performance.now();while(!others.size&&performance.now()-t<5000)await new Promise(r=>setTimeout(r,20));return others.size?Math.round(performance.now()-t):-1`));
+  check('players see each other within 1.5 s', seen.every(t => t >= 0 && t < 1500), `A ${seen[0]} ms, B ${seen[1]} ms`);
+  await sleep(slow + 500); check('both brokers connected', (await both(p => p.run('return Net.mask'))).every(m => m === 3));
+  const gap = async () => { const [a, b] = await Promise.all([A.run('return [me.x,me.z]'), B.run('const o=[...others.values()][0];return o?[o.car.x,o.car.z]:[1e9,0]')]); return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  const from = await A.run('return [me.x,me.z]'); await A.run('acts.gas=true'); await sleep(1500); await A.run('acts.gas=false;acts.brake=true'); await sleep(1800); await A.run('acts.brake=false'); await sleep(600);
+  const to = await A.run('return [me.x,me.z]'), moved = Math.hypot(to[0] - from[0], to[1] - from[1]), g = await gap(); check('B sees where A drove', moved > .5 && g < .3, `drove ${moved.toFixed(1)} m, error ${g.toFixed(2)} m`);
+  const b0 = await B.run('ghost=0;return [me.x,me.z,me.yaw]'); await A.run(`ghost=0;me.place(${b0[0]}-9*Math.cos(${b0[2]}),${b0[1]}+9*Math.sin(${b0[2]}),${b0[2]});await new Promise(r=>setTimeout(r,600));me.vx=9*Math.cos(me.yaw);me.vz=-9*Math.sin(me.yaw)`); await sleep(1800);
+  const b1 = await B.run('return [me.x,me.z]'), push = Math.hypot(b1[0] - b0[0], b1[1] - b0[1]); check('collision pushes B', push > 1, `${push.toFixed(1)} m`);
+  await A.run(`Net.send({t:'chat',m:'hello-test'})`); await sleep(500); check('chat arrives once', await B.run(`return document.getElementById('log').textContent.split('hello-test').length===2`));
+  await B.run('for(const m of Net.srv)m.w.close()'); await sleep(slow + 1500); check('reconnects after a dropped connection', await B.run('return Net.mask===3&&others.size===1'));
+  // a frozen page must not report its friends as gone: their messages are waiting in the queue
+  const freeze = '{const n=NetLog.L.length,e=performance.now()+9800;while(performance.now()<e);await new Promise(r=>setTimeout(r,1500));return NetLog.L.slice(n).filter(x=>x[1]==="silent").length}';
+  check('own freeze does not drop friends', await B.run(freeze) === 0);
+  if (process.argv.includes('control')) console.log('control without the fix, friends dropped:', await B.run(`Object.defineProperty(Net,'sw',{get:()=>0,set(){}});` + freeze));
+  await sleep(1200); await B.run('UI.leave()'); await sleep(600); check('A sees B leave', await A.run('return others.size===0'));
+  check('no page errors', !A.errors.length && !B.errors.length, [...A.errors, ...B.errors].join('\n'));
+} finally { await Promise.all(all.map(p => p.close())); site.close(); brokers.forEach(b => b.close()); }
+process.exitCode = failed ? 1 : 0;

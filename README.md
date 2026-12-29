@@ -1,0 +1,38 @@
+# Chmielnik Dryft
+
+Zimowe upalanie gruzów po gminie Chmielnik, w przeglądarce, solo albo z ekipą.
+
+Gra: https://dominikm2000.github.io/chmielnik-dryft/
+
+## Uruchomienie u siebie
+Nie ma budowania ani instalacji. Wystarczy dowolny serwer plików w katalogu repo, np.:
+
+```bash
+python -m http.server 8000
+```
+
+Potem otwórz `http://localhost:8000/?test`. Dopisek `?test` kieruje rekordy do osobnej, testowej topki.
+
+## Dopiski w adresie
+| Dopisek | Działanie |
+|---|---|
+| `?test` | osobna topka do testów |
+| `?touch` | sterowanie dotykowe na komputerze |
+| `?netlog` | zdarzenia połączenia na żywo w konsoli |
+
+Dziennik połączenia można też w każdej chwili odczytać w konsoli: `NetLog.text()`. Nigdzie nie jest wysyłany.
+
+## Testy
+Potrzebny jest Node 22 lub nowszy oraz Chrome albo Edge (inną ścieżkę podaje zmienna `BROWSER_PATH`).
+
+```bash
+node tests/multiplayer.mjs     # dwóch graczy na lokalnym serwerze, ok. minuty
+node tests/warmup.mjs          # czy shadery powstają za ekranem ładowania
+node tests/warmup.mjs touch    # to samo w trybie dotykowym
+node tests/measure-join.mjs 5  # czas dołączania przez prawdziwe publiczne serwery
+```
+
+## Więcej
+- [Architektura](docs/ARCHITECTURE.md)
+- [Zasady współpracy](docs/AI_TEAM.md)
+- [Licencje i autorzy](LICENCJE.md)

@@ -37,7 +37,8 @@ function findBrowser() {
 }
 
 // Each client is a separate browser process: a background tab stops rendering, so two tabs cannot test multiplayer.
-export async function client(url) {
+// init = script run before the page's own code; touch = emulate a phone.
+export async function client(url, { init = '', touch = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chmielnik-')), errors = [], wait = new Map();
   const proc = spawn(findBrowser(), ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + dir, '--no-first-run', '--mute-audio', '--window-size=640,360', 'about:blank'], { stdio: 'ignore' });
   const close = async () => {
@@ -57,9 +58,12 @@ export async function client(url) {
       const r = (await cmd('Runtime.evaluate', { expression: `(async()=>{${code}})()`, awaitPromise: true, returnByValue: true })).result;
       if (r?.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r?.result?.value;
     };
-    await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Page.navigate', { url });
+    await cmd('Runtime.enable'); await cmd('Page.enable');
+    if (touch) { await cmd('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 2, mobile: true }); await cmd('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); }
+    if (init) await cmd('Page.addScriptToEvaluateOnNewDocument', { source: init });
+    await cmd('Page.navigate', { url });
     for (let i = 0; ; i++) { if (await run('return !!window.READY')) break; if (i > 200) throw Error('Game did not reach READY'); await sleep(250); }
-    return { run, errors, close };
+    return { run, cmd, errors, close };
   } catch (e) { await close(); throw e; }
 }
 
