@@ -31,7 +31,9 @@ Mostly not the network. The main thread froze for seconds while the GPU driver c
 ## Firefox (found by Sebastian on 2026-12-29)
 The first pushed version (`f8e337a`) appeared to hang on "Rozgrzewka grafiki" in Firefox: over 50 s of blocked main thread, because Firefox has no parallel shader compilation. Fixed by compiling in small steps, dropping duplicate work, and moving friends' cars to the menu.
 
-Firefox 162, desktop quality, single runs: ready after 36 s with visible progress (main: 26 s, of which 13 s and 6 s frozen, plus 5 s more after ready). Pauses are now at most about 1.6 s. Emulated touch: ready after 20 s.
+Second round, after Sebastian reported long loading and a stuttering menu (driving itself was fine): background work now waits for 2 s without input, the ghost blinks in Firefox instead of using separate transparent shaders, and Firefox uses fewer dynamic lights.
+
+Firefox 162, single runs, no shader cache in use: menu after 27 s with visible progress (main: 25-26 s, then freezes of 5-13 s after loading). Longest pause now about 1.4 s, in the idle menu. Each material shader costs roughly 0.5 s to compile there, so loading cannot get much shorter without simpler materials.
 Joining quickly in Firefox, before the menu work is done, can still cause a freeze when a friend brings a new car model.
 
 ## Known limits
