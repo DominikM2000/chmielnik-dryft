@@ -144,7 +144,7 @@ const Rope = { step() { const o = rope && others.get(rope.id); if (!o) { if (rop
 
 // ---------- punkty za drift
 // koniec driftu z zaliczeniem punktów
-function bankDrift() { const q = Math.round(score.cur); score.cur = 0; score.mult = 1; score.hold = 0; if (q < 1) return; score.total += q; record(q); }
+function bankDrift() { const q = Math.round(score.cur); score.cur = 0; score.mult = 1; score.hold = 0; if (q < 1) return; score.total += q; Story.drift(q); record(q); }
 function record(q) { if (!(q > score.best)) return; score.best = q; store('best', q); const w = Top.mine(q); if (q > 300) UI.toast('Nowy rekord! ' + q.toLocaleString('pl') + ' za jeden drift' + (w ? '. Miejsce ' + w + ' w topce!' : ''), 3000); }
 // uderzenie albo restart w trakcie poślizgu kasuje punkty; drift już skończony (auto jedzie prosto) zostaje zaliczony
 function breakDrift() { if (score.cur && score.hold < 1.25) { bankDrift(); return; } const lost = score.cur > 50; score.cur = 0; score.mult = 1; score.hold = 0; if (lost) { UI.toast('Drift stracony'); keep(); } }

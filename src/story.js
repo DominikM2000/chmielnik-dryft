@@ -46,6 +46,9 @@ const Story = {
     this.kh = document.createElement('div'); this.kh.id = 'kasa'; $('gta').append(this.kh); this.show();
   },
   save() { store('misje', { kasa: this.cash, st: this.st }); }, show() { this.kh.textContent = 'Kasa: ' + this.cash.toLocaleString('pl') + ' zł'; },
+  // stawki: tyle punktów driftu za 1 zł, najwięcej zł za jeden drift (żeby bączki na parkingu nie robiły milionera), zł za zgubienie policji
+  PTS: 100, MAXD: 500, ESC: 500, drift(q) { this.earn(Math.min(this.MAXD, Math.floor(q / this.PTS))); },
+  earn(n) { if (!(n > 0)) return; this.cash = clamp(this.cash + n, 0, 1e9); this.save(); this.show(); const e = document.createElement('span'); e.textContent = ' +' + n; this.kh.append(e); clearTimeout(this.kt); this.kt = setTimeout(() => this.show(), 3000); },
   pay(n, t) { this.cash = clamp(this.cash + n, 0, 1e9); this.save(); this.show(); UI.toast(`${t} +${n.toLocaleString('pl')} zł`, 6000); },
   // układ scenki: środek i kierunek z misje.js; [w przód, w prawo] → świat
   frame(p) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); return (x, z) => [p.o[0] + x * c + z * s, p.o[1] - x * s + z * c]; },
