@@ -15,7 +15,9 @@ for (const k in ENGINES) { const e = ENGINES[k]; e.hp = Math.round(e.hp * 1.22 /
 const CARS = {
   e36: { name: 'E36 coupe', gen: 'Seria 3, 1992–1999', mass: 1330, wb: 2.69, tr: 1.53, front: .78, rear: .97, w: .87, wf: .50, eng: 'm52' },
   e46: { name: 'E46 M3', gen: 'Seria 3, 2000–2006', mass: 1495, wb: 2.731, tr: 1.46, front: .78, rear: .98, w: .89, wf: .505, eng: 's54' },
-  f34: { name: '335i GT (F34)', gen: 'Seria 3, 2013–2020', mass: 1690, wb: 2.92, tr: 1.54, front: .80, rear: 1.10, w: .92, wf: .50, eng: 'n54' }
+  f34: { name: '335i GT (F34)', gen: 'Seria 3, 2013–2020', mass: 1690, wb: 2.92, tr: 1.54, front: .80, rear: 1.10, w: .92, wf: .50, eng: 'n54' },
+  micra: { name: 'Nissan Micra', gen: 'K11, 1992–2002', mass: 1010, wb: 2.36, tr: 1.35, front: .72, rear: .64, w: .79, wf: .51, eng: 'm52' },
+  polo: { name: 'VW Polo', gen: '6N, 1994–1999', mass: 1060, wb: 2.407, tr: 1.40, front: .76, rear: .55, w: .828, wf: .51, eng: 'm57' }
 };
 const DIFFS = { weld: 'Zaspawany', lsd: 'Szpera 40%', open: 'Seryjny otwarty' };
 const TYRES = { bald: { n: 'Łyse zimówki', g: .84 }, win: { n: 'Zimówki', g: 1 }, stud: { n: 'Kolce', g: 1.35 } };
