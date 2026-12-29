@@ -2,7 +2,7 @@
 const TOUCH = /[?&]touch\b/.test(location.search) || (matchMedia('(hover: none) and (pointer: coarse)').matches && navigator.maxTouchPoints > 0);
 const T0dt = () => Math.min(.05, 1 / Math.max(fps, 20));
 const Touch = {
-  sx: 0, L: { road: 'przycisk „Na drogę”', engine: 'przycisk „Odpal”', rope: 'Więcej → Lina', phone: 'Więcej → Telefon', yes: 'Akceptuj', no: 'Odrzuć' },
+  sx: 0, L: { road: 'przycisk „Na drogę”', engine: 'przycisk „Odpal”', rope: 'Więcej → Lina', phone: 'Więcej → Telefon', start: 'Więcej → Restart', yes: 'Akceptuj', no: 'Odrzuć' },
   init() {
     if (!TOUCH) return; document.body.classList.add('touch'); const root = document.createElement('div'); root.id = 'tc'; $('hud').prepend(root);
     const IC = { gas: '<path d="M8 3h7l2 17H9z"/><path d="M10 8h5M10.4 12h5M10.8 16h5"/>', brake: '<rect x="4" y="6" width="16" height="11" rx="2.5"/><path d="M9 9v5M12 9v5M15 9v5"/>', hb: '<circle cx="12" cy="12" r="6"/><path d="M4.6 5.5a10 10 0 0 0 0 13M19.4 5.5a10 10 0 0 1 0 13M10.3 15V9h2.1a1.7 1.7 0 0 1 0 3.6h-2.1"/>', clutch: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5V9M12 15v5.5M3.5 12H9M15 12h5.5"/>', left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', cam: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.4"/>', map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>', more: '<path d="M4 7h16M4 12h16M4 17h16"/>' };

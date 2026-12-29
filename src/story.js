@@ -37,7 +37,7 @@ const lerp3 = ([a, b], k) => a.map((v, i) => lerp(v, b[i], k));
 const Story = {
   cut: null, cars: [], st: {}, cash: 0, near: 0, gt: 9,
   init() {
-    const s = store('misje') || {}; this.cash = clamp(Math.round(+s.kasa) || 0, 0, 1e9); for (const m of MISJE) this.st[m.id] = clamp(s.st?.[m.id] | 0, 0, m.steps.length);
+    const s = store('misje') || {}; this.cash = clamp(r2(+s.kasa) || 0, -1e9, 1e9); /* można mieć minus */ for (const m of MISJE) this.st[m.id] = clamp(s.st?.[m.id] | 0, 0, m.steps.length);
     const g = this.mark = new T.Group(), M = o => new T.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }); g.add(new T.Mesh(new T.CylinderGeometry(3.4, 3.4, 5, 40, 1, true).translate(0, 2.2, 0), M(.10)), new T.Mesh(new T.TorusGeometry(3.4, .09, 8, 48).rotateX(Math.PI / 2).translate(0, .15, 0), M(.8))); g.visible = false; scene.add(g);
     // ludziki i rekwizyty powstają od razu, żeby ich shadery policzyły się za ekranem ładowania
     this.A = {}; for (const m of MISJE) for (const p of m.steps) { p.A = {}; for (const k in p.cast) p.A[k] = new Actor(p.cast[k]); for (const k in p.cars || {}) p.cars[k].u = this.car(p.cars[k].cfg, p.cars[k].police); if (p.build) { p.set = new T.Group(); p.build(p.set, this.frame(p)); p.set.visible = false; scene.add(p.set); } }
@@ -45,9 +45,9 @@ const Story = {
     addEventListener('keydown', e => { if (!this.cut) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && ['Enter', 'Space', 'Escape'].includes(e.code)) this.end(); }, true);
     this.kh = $('kasa'); this.sh = this.cash; if (!TOUCH) $('gta').prepend($('log'), $('chatin')); /* czat zawsze nad mapką, ile by wierszy nie miały rankingi */ this.show();
   },
-  save() { store('misje', { kasa: this.cash, st: this.st }); }, show() { this.kh.firstChild.textContent = this.sh.toLocaleString('pl') + ' zł'; },
-  // licznik dolicza kwotę na oczach gracza, a pod spodem wyskakuje, ile wpadło
-  gain(n) { this.cash = clamp(this.cash + n, 0, 1e9); this.save(); Rich.mine(this.cash); const e = this.kh.lastChild; e.textContent = '+' + n.toLocaleString('pl') + ' zł'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
+  save() { store('misje', { kasa: this.cash, st: this.st }); }, show() { this.kh.firstChild.textContent = zl(this.sh === this.cash ? this.sh : Math.round(this.sh)); this.kh.classList.toggle('minus', this.cash < 0); },
+  // licznik dolicza kwotę na oczach gracza, a pod spodem wyskakuje, ile wpadło albo ubyło (mandat, waha)
+  gain(n) { n = r2(n); this.cash = clamp(r2(this.cash + n), -1e9, 1e9); this.save(); Rich.mine(this.cash); const e = this.kh.lastChild; e.textContent = (n < 0 ? '−' : '+') + zl(Math.abs(n)); e.classList.toggle('minus', n < 0); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
   // stawki: tyle punktów driftu za 1 zł, najwięcej zł za jeden drift (żeby bączki na parkingu nie robiły milionera), zł za zgubienie policji
   PTS: 100, MAXD: 500, ESC: 500, drift(q) { this.earn(Math.min(this.MAXD, Math.floor(q / this.PTS))); },
   earn(n) { if (n > 0) this.gain(n); },
@@ -59,9 +59,9 @@ const Story = {
   goal() { const q = this.now; return q && Gps.path ? q.p.goal + ', ' + Gps.km(Gps.len) : ''; },
   dots(f) { for (const q of this.next) f(q.p.at[0], q.p.at[1], q.p.goal || q.m.name); },
   tick(dt) {
-    if (this.sh !== this.cash) { const d = this.cash - this.sh; this.sh += Math.sign(d) * Math.min(Math.abs(d), Math.ceil(Math.abs(d) * Math.min(1, dt * 5))); this.show(); }
+    if (this.sh !== this.cash) { const d = this.cash - this.sh, k = Math.ceil(Math.abs(d) * Math.min(1, dt * 5)); this.sh = Math.abs(d) <= k ? this.cash : this.sh + Math.sign(d) * k; this.show(); }
     if (this.cut) { this.play(dt); return; } let b = null, bd = 1e9; for (const q of this.next) { const d = Math.hypot(q.p.at[0] - me.x, q.p.at[1] - me.z); if (d < bd) { bd = d; b = q; } } const M = this.mark; M.visible = !!b && bd < 500; if (M.visible) { M.position.set(b.p.at[0], World.ground(...b.p.at), b.p.at[1]); const k = 1 + Math.sin(T0 * 3) * .04; M.scale.set(k, 1, k); }
-    const w = this.now; if (w && Gps.to === null && (this.gt += dt) > .7) { this.gt = 0; Gps.path = Gps.route(me.x, me.z, ...w.p.at); Gps.len = Gps.path ? Gps.path.reduce((a, p, i, l) => i ? a + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0, 0) : 0; }
+    const w = this.now; if (w && !Fuel.low && Gps.to === null && (this.gt += dt) > .7) { this.gt = 0; Gps.path = Gps.route(me.x, me.z, ...w.p.at); Gps.len = Gps.path ? Gps.path.reduce((a, p, i, l) => i ? a + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0, 0) : 0; }
     if (!playing || !b || bd > 45) { this.hint = null; this.near = 0; return; } if (this.hint !== b.p) { this.hint = b.p; UI.toast('Misja: ' + b.m.name + '. Zatrzymaj się w żółtym kole.', 5000); }
     if (bd < 5 && me.speed < 1.5 && !me.wreck && !me.tum) { this.near += dt; if (this.near > .5) { this.near = 0; if (Cop.mine) { UI.toast('Najpierw pozbądź się policji.', 3000); this.near = -4; } else this.start(b); } } else this.near = Math.min(this.near, 0);
   },
