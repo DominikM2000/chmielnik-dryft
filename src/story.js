@@ -43,7 +43,7 @@ const Story = {
     this.A = {}; for (const m of MISJE) for (const p of m.steps) { p.A = {}; for (const k in p.cast) p.A[k] = new Actor(p.cast[k]); for (const k in p.cars || {}) p.cars[k].u = this.car(p.cars[k].cfg, p.cars[k].police); if (p.build) { p.set = new T.Group(); p.build(p.set, this.frame(p)); p.set.visible = false; scene.add(p.set); } }
     const el = (id, h = '') => { const e = document.createElement('div'); e.id = id; e.innerHTML = h; document.body.append(e); return e; }; this.box = el('cut', '<i></i><i></i><h2></h2><p><b></b><span></span></p><button type="button">Pomiń</button>'); this.box.hidden = true; this.box.lastChild.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); this.end(); };
     addEventListener('keydown', e => { if (!this.cut) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && ['Enter', 'Space', 'Escape'].includes(e.code)) this.end(); }, true);
-    this.kh = $('kasa'); this.sh = this.cash; if (TOUCH) $('gta').append($('t5'), $('t5k')); this.show();
+    this.kh = $('kasa'); this.sh = this.cash; if (!TOUCH) $('gta').prepend($('log'), $('chatin')); /* czat zawsze nad mapką, ile by wierszy nie miały rankingi */ this.show();
   },
   save() { store('misje', { kasa: this.cash, st: this.st }); }, show() { this.kh.firstChild.textContent = this.sh.toLocaleString('pl') + ' zł'; },
   // licznik dolicza kwotę na oczach gracza, a pod spodem wyskakuje, ile wpadło
