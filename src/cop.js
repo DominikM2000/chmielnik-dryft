@@ -3,9 +3,12 @@
 const Cop = {
   // węzły głównych dróg, przez które idzie patrol; drugi parametr: ile metrów ostatniego odcinka
   WAY: [[[[-3776, -366], [-3192, -945], [-2690, -1170], [230, 294]], 1500], [[[-1859, 1552], [230, 294], [3570, 1995]], 3000]],
-  SEE: 110, LOST: 14, FAR: 1000, FINE: [500, 3], CAUGHT: [1500, 5], units: [], pol: { m: 0, k: 0, z: 0, p: 0, r: 0 }, cd: 0, dr: 0, px: 0, pz: 0, sendT: 0,
+  SEE: 140, LOST: 14, FAR: 1000, FINE: [500, 3], CAUGHT: [1500, 5], units: [], pol: { m: 0, k: 0, z: 0, p: 0, r: 0, l: 0, w: 0 },
+  // punkty karne: co KMAX wchodzi kolejny stopień cwela (jedna duża litera więcej, cały drukowany jest różowy), a licznik idzie od zera. Ucieczki: po 25, 30 i 40 wchodzi kolejna ranga i licznik też wraca do zera
+  KMAX: 25, UP: [25, 30, 40], RANG: ['', 'szybki', 'boluś', 'przechuj'], CW: ['', 'cwel', 'Cwel', 'CWel', 'CWEl', 'CWEL'], PINK: '#ff62b8', cd: 0, dr: 0, px: 0, pz: 0, sendT: 0,
   init() {
     const s = store('pol') || {}; for (const k in this.pol) this.pol[k] = clamp(Math.round(+s[k]) || 0, 0, 1e7);
+    { const p = this.pol; if (!p.w) { p.w = 1; p.p = Math.min(24, Math.floor(p.p / 10)); } /* dawniej jedna ucieczka dawała 10–50 pkt */ if (p.k >= this.KMAX) p.k = 0; p.r = Math.min(p.r, 5); p.l = p.r ? 0 : Math.min(p.l, 3); }
     const c = { nick: 'Policja', car: 'f34', eng: 'n54', diff: 'weld', tyre: 'win', paint: 'titan', rims: 'org', gruz: 0, plate: 'HPD 997' };
     this.units = this.WAY.map(([w, l], i) => { const u = { i, cfg: c, car: new Car(c), buf: [], own: null, net: 0, off: 0, sh: 0, path: this.loop(this.chain(w, l)) }; u.car.place(...this.at(u, Date.now()).slice(0, 2), 0); u.car.sinfo = [{}, {}, {}, {}]; u.m = CarModel.build(c, { tex, simple: true }); this.dress(u.m); u.m.root.visible = false; scene.add(u.m.root); u.tag = this.label(); scene.add(u.tag); return u; });
     const b = this.box = document.createElement('div'); b.id = 'cop'; b.hidden = true; b.innerHTML = '<b>Policja</b><p></p><div><button type="button" id="copy"></button><button type="button" id="copn"></button></div>'; $('hud').append(b);
@@ -50,9 +53,16 @@ dress(m) {
     const sg = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#eef2f5'; g.fillRect(0, 0, w, h); g.fillStyle = '#123f9c'; g.font = '700 50px Bahnschrift,Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('POLICJA', w / 2, h / 2 + 3, w - 16); }); box(.2, .11, .42, new T.MeshBasicMaterial({ map: sg, color: 0xb8bec6 }), y + .07, .12);
     m.lb = [[.465, .27, 0x0d2c86, 0x6fa0ff, 0x2a62ff], [-.465, .27, 0x0d2c86, 0x6fa0ff, 0x2a62ff], [-.21, .22, 0x6a0c0c, 0xff5a48, 0]].map(([z, l, off, on, gl]) => { const mt = new T.MeshBasicMaterial({ color: off }); box(.21, .115, l, mt, y + .07, z); let f = null; if (gl) { f = new T.Sprite(Gfx.flare(World.glowTex(), gl)); f.position.set(x, y + .1, z); f.scale.setScalar(2.6); f.visible = false; m.body.add(f); } return { mt, f, on, off }; });
   },
-  label() { const t = canvasTex(512, 96, (g, w) => { g.font = '700 50px Bahnschrift,Arial'; g.fillStyle = 'rgba(11,63,158,.85)'; g.beginPath(); g.roundRect(120, 8, w - 240, 78, 14); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('POLICJA', w / 2, 50); }), s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false, transparent: true, fog: false, sizeAttenuation: false, toneMapped: false })); s.scale.set(.19, .0356, 1); s.renderOrder = 9; s.visible = false; return s; },
+  label() { const t = canvasTex(512, 96, (g, w) => { g.font = '700 50px Bahnschrift,Arial'; g.fillStyle = 'rgba(11,63,158,.85)'; g.beginPath(); g.roundRect(120, 8, w - 240, 78, 14); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Bagiety', w / 2, 50); }), s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false, transparent: true, fog: false, sizeAttenuation: false, toneMapped: false })); s.scale.set(.19, .0356, 1); s.renderOrder = 9; s.visible = false; return s; },
   // na mapkach: niebieska strzałka, w pościgu miga
-  dots(f) { for (const u of this.units) f(u.car.x, u.car.z, u.car.yaw, u.ph > 0 && u.ph < 4 && performance.now() % 500 < 250 ? '#ffffff' : '#1f6bff'); },
+  dots(f) { for (const u of this.units) f(u.car.x, u.car.z, u.car.yaw, u.ph > 0 && u.ph < 4); },
+  // znaczek radiowozu na mapie: zawsze prosto (up = obrót mapy), strzałka pokazuje, dokąd jedzie, a w pościgu mruga
+  icon(g, x, y, a, on, r, up = 0) {
+    const t = performance.now() % 500 < 250; g.save(); g.translate(x, y); g.save(); g.rotate(-a); g.beginPath(); g.moveTo(r * 1.75, 0); g.lineTo(r * .75, -r * .72); g.lineTo(r * .75, r * .72); g.closePath(); g.fillStyle = '#0b3f9e'; g.strokeStyle = '#fff'; g.lineWidth = r * .3; g.lineJoin = 'round'; g.stroke(); g.fill(); g.restore(); g.rotate(-up);
+    g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = on && t ? '#c3161c' : '#0b3f9e'; g.fill(); g.lineWidth = r * .17; g.strokeStyle = '#fff'; g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-r * .38, -r * .22); g.lineTo(r * .38, -r * .22); g.lineTo(r * .62, r * .16); g.lineTo(r * .62, r * .5); g.lineTo(-r * .62, r * .5); g.lineTo(-r * .62, r * .16); g.closePath(); g.fill();
+    g.fillStyle = on && t ? '#fff' : '#ff4a4a'; g.fillRect(-r * .36, -r * .52, r * .34, r * .22); g.fillStyle = on && !t ? '#fff' : '#5cc3ff'; g.fillRect(r * .02, -r * .52, r * .34, r * .22); g.restore();
+  },
   // odliczanie 3, 2, 1 nad autem, które właśnie łapią; widzą je wszyscy
   num(u) {
     const n = u.own ? u.own.ph === 'flee' && u.own.low > 0 ? Math.max(1, Math.ceil(3 - u.own.low)) : 0 : u.net ? u.cn || 0 : 0, c = u.own ? me : others.get(u.by)?.car, on = !!(n && c); u.cn = n; if (!u.ns) { if (!on) return; u.ns = new T.Sprite(new T.SpriteMaterial({ map: this.dig()[n], depthTest: false, transparent: true, fog: false, sizeAttenuation: false, toneMapped: false })); u.ns.scale.set(.11, .11, 1); u.ns.renderOrder = 10; scene.add(u.ns); }
@@ -66,10 +76,10 @@ dress(m) {
     for (const u of this.units) {
       if (u.own) this.ai(u, u.own, dt); else if (!u.net || now - u.net > 2500) { if (u.net) { u.net = 0; u.ph = 0; } this.patrol(u, dt); }
       const d = Math.hypot(u.car.x - cam.position.x, u.car.z - cam.position.z), vis = d < 520 || u.own && d < 700;
-      if (vis) { updOther(u, dt, 0); u.tag.visible = true; if (d < 200) FX.smash(u.car, World.plow(u.car)); this.bump(u); } else { const b = u.buf[u.buf.length - 1]; if (b) { u.car.x = b.v[1]; u.car.z = b.v[2]; u.car.yaw = b.v[3]; } u.car.cx = undefined; u.m.root.visible = u.tag.visible = false; }
+      if (vis) { updOther(u, dt, 0); u.tag.visible = false; /* bez napisu nad autem: za łatwo było je wypatrzyć */ if (d < 200) FX.smash(u.car, World.plow(u.car)); this.bump(u); } else { const b = u.buf[u.buf.length - 1]; if (b) { u.car.x = b.v[1]; u.car.z = b.v[2]; u.car.yaw = b.v[3]; } u.car.cx = undefined; u.m.root.visible = u.tag.visible = false; }
       this.flash(u, now, vis, d); this.num(u);
     }
-    this.spot(dt, now); if ((this.sendT += dt) > .1) { this.sendT = 0; const u = this.units.find(q => q.own); if (u && Net.live) this.post(u); } this.show();
+    this.spot(dt, now); if ((this.sendT += dt) > .1) { this.sendT = 0; if (Net.live) for (const u of this.units) if (u.own) this.post(u); } this.show();
   },
   jump() { const j = Math.hypot(me.x - this.px, me.z - this.pz) > 30; this.px = me.x; this.pz = me.z; return j; },
   put(u, x, z, yaw, v, r, steer, brk, kx = 0, kz = 0) { const c = Math.cos(yaw), s = Math.sin(yaw), G = (a, b) => World.ground(x + a * c + b * s, z - a * s + b * c), now = performance.now(); u.off = -135; u.loc = true; const near = Math.abs(x - cam.position.x) + Math.abs(z - cam.position.z) < 740; u.buf = [{ t: now, v: [now, x, z, yaw, v * c + kx, -v * s + kz, r, steer, 1300 + (v * 95) % 2600, brk ? 0 : .35, v / TR, near ? Math.atan((G(1.4, 0) - G(-1.4, 0)) / 2.8) : 0, near ? -Math.atan((G(0, .77) - G(0, -.77)) / 1.54) : 0, (brk ? 1 : 0) | (now < (u.horn || 0) ? 128 : 0)] }]; },
@@ -86,24 +96,30 @@ dress(m) {
       else for (let k = 0; k < 3; k++) { const h = me.touchCar(u.car); if (!h) break; off(h.nx, h.nz, h.R - h.d); }
       o.x = u.car.x; o.z = u.car.z;
     }
-    if (!j) return; if (u.own) { u.own.kx += clamp(j.x / u.car.m, -6, 6); u.own.kz += clamp(j.z / u.car.m, -6, 6); u.own.v *= u.own.ram ? .94 : .8; } else if (!u.net && j.f > 2 && !this.mine) this.start(u, 'Uderzenie w radiowóz! Zatrzymaj się.'); },
+    if (!j) return; if (u.own) { u.own.kx += clamp(j.x / u.car.m, -6, 6); u.own.kz += clamp(j.z / u.car.m, -6, 6); u.own.v *= u.own.ram ? .985 : .8; } else if (!u.net && j.f > 2 && !this.mine) this.start(u, 'Uderzenie w radiowóz! Zatrzymaj się.'); },
   // widzi, jeśli blisko i nie zasłania dom ani górka
-  sight(x, z, max) { const d = Math.hypot(me.x - x, me.z - z); if (d > max) return false; const n = Math.ceil(d / 5), y0 = World.ground(x, z) + 1.3, y1 = me.y + 1.1; for (let i = 1; i < n; i++) { const k = i / n, X = lerp(x, me.x, k), Z = lerp(z, me.z, k); if (World.inBld(X, Z, 0) || i % 4 === 0 && World.ground(X, Z) > lerp(y0, y1, k)) return false; } return true; },
+  sight(x, z, max) { const d = Math.hypot(me.x - x, me.z - z); if (d > max) return false; const n = Math.ceil(d / 5), y0 = World.ground(x, z) + 1.3, y1 = me.y + 1.1; for (let i = 1; i < n; i++) { const k = i / n, X = lerp(x, me.x, k), Z = lerp(z, me.z, k); if (World.inBld(X, Z, 0) || i % 4 === 0 && World.ground(X, Z) > lerp(y0, y1, k) + .5) return false; } return true; },
   spot(dt, now) {
-    const a = Math.abs(me.driftAngle()), on = playing && ghost <= 0 && !me.wreck && !me.tum && a > 14 && a < 110 && me.speed > 6; this.dr = on ? this.dr + dt : Math.max(0, this.dr - dt * 2); if (this.dr < .7 || now < this.cd || this.mine) return;
-    for (const u of this.units) { if (u.own || u.net) continue; if (Math.hypot(u.car.x - me.x, u.car.z - me.z) < this.SEE && this.sight(u.car.x, u.car.z, this.SEE)) { this.start(u, 'Policja widzi drift! Zatrzymaj się.'); return; } } if (this.dr > 1) this.dr = .4;
+    const a = Math.abs(me.driftAngle()), on = playing && ghost <= 0 && !me.wreck && !me.tum && a > 12 && a < 150 && me.speed > 3.5; this.dr = on ? Math.min(this.dr + dt, 1.4) : Math.max(0, this.dr - dt * .5); if (this.dr < .5 || now < this.cd || this.mine) return; // przerzut z boku na bok nie kasuje driftu
+    for (const u of this.units) { if (u.own && u.own.ph !== 'leave' || u.net && u.ph !== 4) continue; /* wracający na trasę też patrzy */ if (Math.hypot(u.car.x - me.x, u.car.z - me.z) < this.SEE && this.sight(u.car.x, u.car.z, this.SEE)) { this.start(u, 'Policja widzi drift! Zatrzymaj się.'); return; } }
   },
-  start(u, t) { const c = u.car; u.own = { k: Date.now(), ph: 'stop', t: 0, x: c.x, z: c.z, yaw: c.yaw, v: Math.max(c.local().u, 0), kx: 0, kz: 0, see: true, un: 0, sT: 0, at: [me.x, me.z], low: 0, rT: 9, st: 0, ch: 0, hk: 0, hT: 0 }; UI.toast(t, 4000); this.tell('stop'); this.post(u); },
+  start(u, t) { const c = u.car; u.net = 0; u.own = { k: Date.now(), ph: 'stop', t: 0, x: c.x, z: c.z, yaw: c.yaw, v: Math.max(c.local().u, 0), kx: 0, kz: 0, see: true, un: 0, sT: 0, at: [me.x, me.z], low: 0, rT: 9, st: 0, ch: 0, hk: 0, hT: 0 }; u.horn = performance.now() + 380; UI.toast(t, 4000); this.tell('stop'); this.post(u); },
   // ---------- prowadzenie radiowozu w pościgu
   ai(u, o, dt) {
-    o.t += dt; const d = Math.hypot(me.x - o.x, me.z - o.z); if ((o.sT -= dt) <= 0) { o.sT = .25; o.see = this.sight(o.x, o.z, 320); } if (o.see) { o.at = [me.x, me.z]; o.un = 0; } else o.un += dt; if (!playing) o.idle = (o.idle || 0) + dt; else o.idle = 0; const slow = me.speed < 1.6;
+    o.t += dt; const d = Math.hypot(me.x - o.x, me.z - o.z); if ((o.sT -= dt) <= 0) { o.sT = .25; o.see = this.sight(o.x, o.z, 320); } if (o.see) o.un = 0; else if (o.ph !== 'flee' || o.t > 6) o.un += dt; if (o.see || o.un < 7) o.at = [me.x, me.z]; /* przez chwilę wie jeszcze, gdzie skręciłeś */ if (!playing) o.idle = (o.idle || 0) + dt; else o.idle = 0; const slow = me.speed < 1.6;
     if (o.ph !== 'leave' && o.idle > 20) { this.leave(u); }
-    if (o.ph === 'stop') { o.low = d < 13 && slow ? o.low + dt : 0; if (o.low > .5) this.talk(u); else if (o.t > 16 && me.speed > 11 || d > 260 || o.un > 7) this.flee(u, 'Nie zatrzymujesz się? No to pościg!'); }
+    if (o.ph === 'stop') { o.low = d < 13 && slow && o.v < 3 ? o.low + dt : 0; if (o.low > .5) this.talk(u); else if (o.t > 4.5 && me.speed > 8 || o.t > 9 && me.speed > 2.5 || d > 260 || o.un > 7) this.flee(u, 'Nie zatrzymujesz się? No to pościg!'); else if (o.t > 60) this.leave(u); }
     else if (o.ph === 'talk') { if (d > 24 || me.speed > 9) this.flee(u, 'Uciekasz! Zgub policję.'); else if (o.t > 60) this.ans(true); }
-    else if (o.ph === 'flee') { o.ch += dt; o.low = d < 11 && me.speed < (o.low > 0 ? 3.6 : 2.2) ? o.low + dt : 0; if (o.low > 3) { this.leave(u); const r = this.pol.k >= 24 && !this.pol.r; if (r) this.pol.r = 1; fix(); toStart(); this.fine(this.CAUGHT, 'Złapali Cię! Wracasz na start.'); if (r) { UI.toast('Miałeś już 24 pkt karne i dałeś się złapać. Twoja ranga: CWEL', 7000); this.tell('rank'); if (Net.live) Net.send({ t: 'cfg', c: pubCfg() }); } } else if (d > this.FAR || o.un > this.LOST && d > 30) this.gone(u, o); }
+    else if (o.ph === 'flee') { o.ch += dt; o.low = d < 11 && me.speed < (o.low > 0 ? 3.6 : 2.2) ? o.low + dt : 0; if (o.low > 3) { this.leave(u); fix(); toStart(); this.fine(this.CAUGHT, 'Złapali Cię! Wracasz na start.'); } else if (d > this.FAR || o.un > this.LOST && d > 30) this.gone(u, o); }
     else { const p = this.at(u, Date.now()); if (Math.hypot(p[0] - o.x, p[1] - o.z) < 9 || o.t > 25 && d > 420 || o.t > 150) { this.free(u); return this.patrol(u, dt); } }
     if (o.ph === 'talk' || o.ph === 'flee' && o.t < 1.2) this.drive(o, dt, me.x, me.z, 0); else if (o.ph === 'leave') { const p = this.at(u, Date.now()); this.go(o, dt, p[0], p[1], 21, 0); }
-    else { const near = o.see && d < 45, ram = o.ph === 'flee' && near && this.horns(u, o, d, dt), gap = d - (o.ph === 'stop' ? 7 : 6.6); o.ram = ram; if (ram) this.shove(o, dt); else if (near) this.drive(o, dt, me.x, me.z, gap > 0 ? Math.min(34, me.speed * .9 + Math.sqrt(9 * gap)) : Math.max(0, me.speed - 3)); else this.go(o, dt, o.at[0], o.at[1], o.ph === 'stop' ? 27 : 35, 6); }
+    // sygnał: koguty, syrena, klakson i postój na swoim pasie; do kierowcy podjeżdża spokojnie dopiero, gdy ten stanie
+    else if (o.ph === 'stop' && !slow) { const p = this.at(u, Date.now() + 1500); this.drive(o, dt, p[0], p[1], 0, 4.5); }
+    else {
+      // tyle, żeby zawsze zdążyć wyhamować za autem: jego prędkość w moją stronę plus zapas z odległości
+      const near = o.see && d < 45, va = (me.vx * (me.x - o.x) + me.vz * (me.z - o.z)) / Math.max(d, 1), safe = Math.max(0, d > 8 ? va + Math.sqrt(6 * (d - 8)) : va - 2), vm = o.ph === 'stop' ? 9 : 35;
+      const ram = o.ph === 'flee' && o.t > 4 && near && this.horns(u, o, d, dt); o.ram = ram; if (ram) this.shove(o, dt); else if (near) { const w = va < -3 ? 3.8 : 0; /* z naprzeciwka: hamuje i trzyma się swojej prawej */ this.drive(o, dt, me.x + Math.sin(o.yaw) * w, me.z + Math.cos(o.yaw) * w, Math.min(vm, safe)); } else this.go(o, dt, o.at[0], o.at[1], o.see ? Math.min(vm, safe) : vm, 6);
+    }
     this.put(u, o.x, o.z, o.yaw, o.v, o.r, o.steer, o.brk, o.kx, o.kz); u.ph = { stop: 1, talk: 2, flee: 3, leave: 4 }[o.ph];
   },
   // wolny albo wygłupiający się kierowca: trzy klaksony co sekundę, po trzecim spychanie stałą prędkością, coraz odrobinę wolniej
@@ -127,38 +143,43 @@ dress(m) {
     this.drive(o, dt, p[0] - dx * b, p[1] - dz * b, stop && e < stop + 40 ? Math.min(vm, Math.sqrt(9 * Math.max(e - stop, 0))) : vm);
   },
   TOP: 110 / 3.6, // szybciej policja nie jedzie
-  drive(o, dt, x, z, want) {
+  // rozpędza się jak zwykły radiowóz na śniegu: do 60 km/h ok. 7 s, do 110 km/h ok. 18 s
+  drive(o, dt, x, z, want, br = 8) {
     want = Math.min(want, this.TOP);
     const dx = x - o.x, dz = z - o.z, L = Math.max(Math.hypot(dx, dz), 3), a = this.wrap(Math.atan2(-dz, dx) - o.yaw), k = clamp(Math.abs(a) > 1.57 ? Math.sign(a) * .2 : 2 * Math.sin(a) / L, -.2, .2), v0 = o.v, vt = Math.min(want, Math.sqrt(6.8 / (Math.abs(k) + .002)));
-    o.v += clamp(vt - o.v, -9 * dt, (o.v < 12 ? 5.5 : 4) * dt); o.brk = vt < v0 - .4 || want < .5; if (want < .1 && o.v < .2) o.v = 0; o.r = o.v * k; o.yaw += o.r * dt; o.steer = Math.atan(k * 2.8); const c = Math.cos(o.yaw), s = Math.sin(o.yaw), q = Math.exp(-dt * 3.5); o.kx *= q; o.kz *= q; o.x += (o.v * c + o.kx) * dt; o.z += (-o.v * s + o.kz) * dt;
+    o.v += clamp(vt - o.v, -br * dt, (o.ram ? 4.8 : 2.8 * Math.max(1 - o.v / 45, .1)) * dt); o.brk = vt < v0 - .4 || want < .5; if (want < .1 && o.v < .2) o.v = 0; o.r = o.v * k; o.yaw += o.r * dt; o.steer = Math.atan(k * 2.8); const c = Math.cos(o.yaw), s = Math.sin(o.yaw), q = Math.exp(-dt * 3.5); o.kx *= q; o.kz *= q; o.x += (o.v * c + o.kx) * dt; o.z += (-o.v * s + o.kz) * dt;
     for (const f of [1.3, -1.2]) { const h = World.hit(o.x + f * c, o.z - f * s, .95); if (h) { o.x += h.nx * h.depth; o.z += h.nz * h.depth; const n = o.v * (c * h.nx - s * h.nz); if (n < 0) o.v *= Math.max(0, 1 + n / Math.max(o.v, 1) * .7); } }
-    if (want > 4 && o.v < 2) { if ((o.st += dt) > 2.5) { o.st = 0; const p = World.nearestRoad(o.x, o.z); o.x = p.x; o.z = p.z; o.yaw += this.wrap(p.yaw + (Math.cos(p.yaw - Math.atan2(-dz, dx)) < 0 ? Math.PI : 0) - o.yaw); o.v = 5; } } else o.st = 0;
+    if (want > 4 && o.v < 2) { if ((o.st += dt) > 2.5) { o.st = 0; const p = World.nearestRoad(o.x, o.z); o.x = p.x; o.z = p.z; o.yaw += this.wrap(p.yaw + (Math.cos(p.yaw - Math.atan2(-dz, dx)) < 0 ? Math.PI : 0) - o.yaw); o.v = 2; } } else o.st = 0;
   },
   // ---------- rozmowa, mandat, ucieczka
   SAY: ['Dobry wieczór, kontrola drogowa. Ładnie to szło bokiem, ale to nie tor.', 'Dokumenty poproszę. To auto w ogóle ma przegląd?', 'Kontrola drogowa. Tak się po Chmielniku nie jeździ.', 'Dzień dobry. Pośpiech czy tylny napęd?'],
   talk(u) { const o = u.own; o.ph = 'talk'; o.t = 0; bankDrift(); this.box.children[1].textContent = this.SAY[Math.random() * this.SAY.length | 0] + ` Mandat ${this.FINE[0]} zł, pkt karne: ${this.FINE[1]}.`; const k = a => TOUCH ? '' : ' (' + keyName(keys[a]) + ')'; $('copy').textContent = 'Przyjmuję mandat' + k('yes'); $('copn').textContent = 'Wypierdalaj kurwa' + k('no'); this.box.hidden = false; if (Snd.ac) Snd.gong(); },
   ans(ok) { const u = this.mine; if (!u || u.own.ph !== 'talk') return false; if (ok) { this.fine(this.FINE, 'Mandat przyjęty.'); this.leave(u); } else this.flee(u, 'Uciekasz! Zgub policję: 1 km przewagi albo schowaj się.'); return true; },
   flee(u, t) { const o = u.own; o.ph = 'flee'; o.t = o.ch = o.low = o.un = 0; this.box.hidden = true; UI.toast(t, 4500); this.tell('flee'); },
-  fine([z, k], t) { const p = this.pol, was = p.k; p.m++; p.k += k; p.z += z; this.save(); UI.toast(`${t} ${z} zł i ${k} pkt karnych. Razem masz ${p.k}.` + (was < 24 && p.k >= 24 ? ' Prawko właśnie poszło się jebać.' : ''), 5500); this.tell('fine', k); },
-  gone(u, o) { const n = 10 + Math.min(40, Math.floor(o.ch / 5)); this.pol.p += n; this.save(); UI.toast(`Policja zgubiona! +${n} pkt przechuja, razem ${this.pol.p}.`, 5500); this.tell('esc', n); this.leave(u); },
-  leave(u, t) { const o = u.own; o.ph = 'leave'; o.t = 0; o.path = null; this.box.hidden = true; this.cd = performance.now() + 45000; this.dr = 0; if (t) UI.toast(t, 4000); },
+  fine([z, k], t) { const p = this.pol; p.m++; p.k += k; p.z += z; const full = p.k >= this.KMAX, was = p.r; if (full) { p.k = 0; p.r = Math.min(p.r + 1, 5); if (!was) p.l = p.p = 0; } this.save(); UI.toast(`${t} ${z} zł i ${k} pkt karnych. ` + (full ? `Uzbierałeś ${this.KMAX}: ` + (was < 5 ? `Twoja ranga: ${this.CW[p.r]}` : 'CWEL już masz, wyżej się nie da.') : `Razem masz ${p.k} z ${this.KMAX}.`), 5500); this.tell('fine', k); if (p.r > was) { this.tell('rank', p.r); if (Net.live) Net.send({ t: 'cfg', c: pubCfg() }); } },
+  gone(u, o) { const p = this.pol, need = this.need(); p.p++; const up = need && p.p >= need, was = p.r; if (up) { p.p = 0; if (was) p.r = 0; else p.l++; } this.save(); UI.toast(up ? was ? `Policja zgubiona ${need} razy! Koniec z rangą ${this.CW[was]}.` : `Policja zgubiona ${need} razy! Nowa ranga: ${this.RANG[p.l].toUpperCase()}` : `Policja zgubiona! +1 pkt przechuja, masz ${p.p}${need ? ' z ' + need : ''}.`, up ? 7000 : 5500); this.tell('esc', 1); if (up) { this.tell('rang', p.l); /* 0: koniec cwela */ if (Net.live) Net.send({ t: 'cfg', c: pubCfg() }); } this.leave(u); },
+  // cwel to stopień poniżej zera: 25 ucieczek go zdejmuje, a dopiero następne dają „szybki”
+  need() { return this.pol.r ? this.UP[0] : this.UP[this.pol.l]; },
+  // dopisek przy nicku
+  mark(r, l) { const t = r ? this.CW[r] : this.RANG[l]; return t ? ` [${t}]` : ''; },
+  leave(u, t) { const o = u.own; o.ph = 'leave'; o.t = 0; o.path = null; this.box.hidden = true; this.cd = performance.now() + 8000; this.dr = 0; if (t) UI.toast(t, 4000); },
   free(u) { if (Net.live) Net.send({ t: 'cpe', e: 'free', u: u.i }); u.own = null; u.ph = 0; u.sh = 0; },
-  save() { store('pol', this.pol); this.count(); }, count() { const p = this.pol, e = this.cnt; e.hidden = !(p.m || p.p); e.textContent = `Mandaty ${p.m}, karne ${p.k}, przechuja ${p.p}` + (p.r ? ', ranga cwel' : ''); },
+  save() { store('pol', this.pol); this.count(); }, count() { const p = this.pol, e = this.cnt; const g = p.r ? this.CW[p.r] : this.RANG[p.l], nd = this.need(); e.hidden = !(p.m || p.p || p.l); e.textContent = `Mandaty ${p.m}, karne ${p.k}/${this.KMAX}, przechuja ${p.p}` + (nd ? '/' + nd : '') + (g ? ', ranga ' : ''); if (g) { const q = document.createElement('span'); q.textContent = g; if (p.r > 4) q.style.color = this.PINK; e.append(q); } },
   show() { const u = this.mine, o = u && u.own; let t = ''; if (o && playing) { const d = Gps.km(Math.hypot(me.x - o.x, me.z - o.z)); t = o.ph === 'stop' ? `Policja każe się zatrzymać, ${d}` : o.ph === 'flee' ? o.low > 0 ? camMode ? '' : `Łapią Cię! ${Math.max(1, Math.ceil(3 - o.low))}` : o.un > .6 ? `Nie widzą Cię! Schowaj się jeszcze ${Math.ceil(this.LOST - o.un)} s, ${d}` : `Pościg! Policja ${d} za Tobą` : ''; } if (this.ht !== t) { this.ht = t; this.hud.textContent = t; this.hud.className = t.startsWith('Nie') ? 'ok' : ''; } },
   // ---------- sieć
   post(u) { const b = u.buf[0]; if (b) Net.send({ t: 'cp', u: u.i, k: u.own.k, p: u.ph || 1, c: u.cn || 0, v: b.v.map((v, i) => i ? rd(v, i === 3 ? 1e4 : 1000) : Math.round(v)) }); },
   got(d) {
     const u = this.units[d.u], v = d.v; if (!u || !Array.isArray(v) || v.length !== 14 || !v.every(Number.isFinite) || Math.abs(v[1]) > 6000 || Math.abs(v[2]) > 6000 || !Number.isFinite(d.k)) return; const now = performance.now(), first = (k, id) => d.k < k || d.k === k && d.from < id;
-    if (u.own) { if (!first(u.own.k, Net.id)) return; const p = u.own.ph; u.own = null; this.box.hidden = true; if (p !== 'leave') UI.toast('Radiowóz goni kogoś innego.', 3000); u.net = 0; } if (u.net && u.by !== d.from && !first(u.nk, u.by)) return;
+    const away = d.p === 4; /* nowa kontrola ma pierwszeństwo przed powrotem na trasę */ if (u.own) { const mine = u.own.ph === 'leave'; if (mine === away ? !first(u.own.k, Net.id) : away) return; const p = u.own.ph; u.own = null; this.box.hidden = true; if (p !== 'leave') UI.toast('Radiowóz goni kogoś innego.', 3000); u.net = 0; } if (u.net && u.by !== d.from && ((u.ph === 4) === away ? !first(u.nk, u.by) : away)) return;
     if (!u.net || u.by !== d.from) { u.buf = []; u.off = undefined; u.lastT = -1e9; u.loc = false; u.ld = null; } u.ping = others.get(d.from)?.ping; u.net = now; u.by = d.from; u.nk = d.k; u.ph = clamp(d.p | 0, 1, 4); u.cn = clamp(d.c | 0, 0, 3); if (v[0] < u.lastT) return; u.lastT = v[0]; const off = now - v[0]; u.off = u.off === undefined ? off : off < u.off ? Math.max(off, u.off - 30) : u.off + (off - u.off) * .04; u.buf.push({ t: v[0], v }); if (u.buf.length > 30) u.buf.shift();
   },
   tell(e, n) { if (Net.live) Net.send({ t: 'cpe', e, q: n }); },
-  heard(d) { if (d.e === 'free') { const u = this.units[d.u]; if (u && u.net && u.by === d.from) u.net = 1; return; } const o = others.get(d.from), n = clamp(d.q | 0, 0, 99), t = { stop: 'ma policję na ogonie', flee: 'ucieka policji!', esc: `gubi policję, +${n} pkt przechuja`, fine: `dostaje mandat, ${n} pkt karnych`, rank: 'dostaje rangę CWEL' }[d.e]; if (o && t && Object.hasOwn({ stop: 1, flee: 1, esc: 1, fine: 1, rank: 1 }, d.e)) UI.log(o.cfg.nick + ' ' + t, true); },
+  heard(d) { if (d.e === 'free') { const u = this.units[d.u]; if (u && u.net && u.by === d.from) u.net = 1; return; } const o = others.get(d.from), n = clamp(d.q | 0, 0, 99), t = { stop: 'ma policję na ogonie', flee: 'ucieka policji!', esc: 'gubi policję, +1 pkt przechuja', fine: `dostaje mandat, ${n} pkt karnych`, rank: 'dostaje rangę ' + (this.CW[n] || 'cwel'), rang: this.RANG[n] ? 'ma nową rangę: ' + this.RANG[n].toUpperCase() : 'nie jest już cwelem' }[d.e]; if (o && t && Object.hasOwn({ stop: 1, flee: 1, esc: 1, fine: 1, rank: 1, rang: 1 }, d.e)) UI.log(o.cfg.nick + ' ' + t, true); },
   // ---------- koguty i syrena
   flash(u, now, vis, d) {
     const on = u.ph > 0 && u.ph < 4, q = Math.floor(now / 75) % 8; u.lit = on && vis ? (q === 0 || q === 2 ? 1 : q === 4 || q === 6 ? 2 : 0) : 0; if (vis) u.m.lb.forEach((l, i) => { const h = u.lit === i % 2 + 1; if (l.h !== h) { l.h = h; l.mt.color.setHex(h ? l.on : l.off); if (l.f) l.f.visible = h; } });
     if (!Snd.ac) return; const ear = playing && d < 160; if (ear && !u.v) u.v = Snd.voice(cfg.eng, true); /* dźwięk już policzony, bez przycinki */ else if (u.v && (!playing || d > 220)) { Snd.kill(u.v); u.v = null; }
-    const hn = !!((u.buf[u.buf.length - 1]?.v[13] || 0) & 128); if (hn && !u.hn && playing && d < 250) this.honk(u); u.hn = hn; const wail = playing && on && u.ph !== 2 && d < 700; if (wail && !u.s) { const a = Snd.ac, o = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(), p = a.createPanner(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 2600; g.gain.value = 0; p.distanceModel = 'inverse'; p.refDistance = 14; p.rolloffFactor = 1.1; o.connect(f).connect(g).connect(p).connect(Snd.out); o.start(); u.s = { o, g, p }; }
+    const hn = !!((u.buf[u.buf.length - 1]?.v[13] || 0) & 128); if (hn && !u.hn && playing && d < 250) this.honk(u); u.hn = hn; const wail = playing && on && u.ph !== 2 && d < 700; if (wail && !u.s) { const a = Snd.ac, o = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(), p = a.createPanner(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 2600; g.gain.value = 0; p.distanceModel = 'inverse'; p.refDistance = 22; p.rolloffFactor = 1.1; o.connect(f).connect(g).connect(p).connect(Snd.out); o.start(); u.s = { o, g, p }; }
     if (u.s) { const s = u.s, t = Snd.ac.currentTime; if (!wail) { s.g.gain.setTargetAtTime(0, t, .08); s.o.stop(t + .5); s.o.onended = () => s.p.disconnect(); u.s = null; return; } s.g.gain.setTargetAtTime(.07, t, .1); const w = now / 1000 * .32 % 1; s.o.frequency.setTargetAtTime(620 + 760 * (w < .4 ? w / .4 : (1 - w) / .6), t, .03); s.p.positionX.value = u.car.x; s.p.positionY.value = u.car.y + 1.4; s.p.positionZ.value = u.car.z; }
   },
   // klakson radiowozu: dwa tony, z kierunku auta, głośność z suwaka „Auto i otoczenie”

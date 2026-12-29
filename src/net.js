@@ -31,15 +31,16 @@ const Mq = {
 // TOPKA: najlepsze pojedyncze drifty z całej gry (wszystkie pokoje). Listę pamiętają publiczne serwery i telefon każdego gracza,
 // a przy spotkaniu listy się scalają, więc wynik zostaje po wyjściu gracza. Bez kont: to zabawa, nie zabezpieczony ranking
 const Top = {
-  TOPIC: 'chmielnik-dryft/g10/top' + (location.protocol === 'file:' || /[?&]test\b/.test(location.search) ? '-test' : ''), L: [], uid: '',
-  init() { this.uid = store('uid') || ''; if (!/^[a-z0-9]{10}$/.test(this.uid)) store('uid', this.uid = Array.from(crypto.getRandomValues(new Uint8Array(10)), v => (v % 36).toString(36)).join('')); this.merge(store('top')); if (score.best > 0) this.mine(score.best); },
+  // ?test: automatyczne testy; gra otwarta z dysku ma własną listę, żeby próby nie mieszały w prawdziwej
+  SUF: /[?&]test\b/.test(location.search) ? '-test' : location.protocol === 'file:' ? '-lokal' : '', get TOPIC() { return 'chmielnik-dryft/g10/top' + this.SUF; }, L: [], uid: '',
+  init() { this.uid = store('uid') || ''; if (!/^[a-z0-9]{10}$/.test(this.uid)) store('uid', this.uid = Array.from(crypto.getRandomValues(new Uint8Array(10)), v => (v % 36).toString(36)).join('')); this.merge(store('top' + this.SUF)); if (score.best > 0) this.mine(score.best); },
   // ten sam nick na telefonie i komputerze to jedna osoba: zostaje lepszy wynik
   key(n) { return n.trim().toLowerCase(); }, one(l) { const S = new Set(); return l.sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1)).filter(e => { const k = this.key(e[1]); return !S.has(k) && S.add(k); }).slice(0, 10); },
   // zwraca true, gdy lista się zmieniła
   merge(a) {
     if (!Array.isArray(a)) return false; const M = new Map(this.L.map(e => [e[0], e])), old = JSON.stringify(this.L);
     for (const e of a.slice(0, 10)) { if (!Array.isArray(e) || !/^[a-z0-9]{10}$/.test(e[0]) || !Number.isInteger(e[2]) || e[2] < 1 || e[2] > 1e7) continue; const n = clean(e[1], 16).trim() || 'Gracz', q = M.get(e[0]); if (!q || e[2] > q[2] || e[2] === q[2] && n > q[1]) M.set(e[0], [e[0], n, e[2]]); }
-    this.L = this.one([...M.values()]); if (JSON.stringify(this.L) === old) return false; store('top', this.L); return true;
+    this.L = this.one([...M.values()]); if (JSON.stringify(this.L) === old) return false; store('top' + this.SUF, this.L); return true;
   },
   got(s) { let a; try { a = JSON.parse(s); } catch { return; } this.merge(a); if (Array.isArray(a) && JSON.stringify(this.one(a.filter(e => Array.isArray(e) && typeof e[1] === 'string'))) !== JSON.stringify(this.L)) this.later(600 + Math.random() * 2000); },
   later(ms) { if (this.t) return; this.t = setTimeout(() => { this.t = 0; if (this.L.length) for (const m of Net.srv) m.keep(JSON.stringify(this.L)); }, ms); },
