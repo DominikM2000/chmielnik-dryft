@@ -17,9 +17,11 @@ try {
   const b1 = await B.run('return [me.x,me.z]'), push = Math.hypot(b1[0] - b0[0], b1[1] - b0[1]); check('collision pushes B', push > 1, `${push.toFixed(1)} m`);
   await A.run(`Net.send({t:'chat',m:'hello-test'})`); await sleep(500); check('chat arrives once', await B.run(`return document.getElementById('log').textContent.split('hello-test').length===2`));
   await B.run('for(const m of Net.srv)m.w.close()'); await sleep(slow + 1500); check('reconnects after a dropped connection', await B.run('return Net.mask===3&&others.size===1'));
+  await A.run('Story.gain(1234);Top.mine(777)');
   // a frozen page must not report its friends as gone: their messages are waiting in the queue
   const freeze = '{const n=NetLog.L.length,e=performance.now()+9800;while(performance.now()<e);await new Promise(r=>setTimeout(r,1500));return NetLog.L.slice(n).filter(x=>x[1]==="silent").length}';
   check('own freeze does not drop friends', await B.run(freeze) === 0);
+  check('rankings reach the other player', await B.run(`const h=(r,n)=>r.L.some(e=>e[1]==='TestA'&&e[2]===n);return h(Rich,1234)&&h(Top,777)&&!h(Top,1234)`), JSON.stringify(await B.run('return Rich.L')));
   if (process.argv.includes('control')) console.log('control without the fix, friends dropped:', await B.run(`Object.defineProperty(Net,'sw',{get:()=>0,set(){}});` + freeze));
   await sleep(1200); await B.run('UI.leave()'); await sleep(600); check('A sees B leave', await A.run('return others.size===0'));
   check('no page errors', !A.errors.length && !B.errors.length, [...A.errors, ...B.errors].join('\n'));

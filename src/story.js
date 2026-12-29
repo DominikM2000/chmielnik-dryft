@@ -43,13 +43,15 @@ const Story = {
     this.A = {}; for (const m of MISJE) for (const p of m.steps) { p.A = {}; for (const k in p.cast) p.A[k] = new Actor(p.cast[k]); for (const k in p.cars || {}) p.cars[k].u = this.car(p.cars[k].cfg, p.cars[k].police); if (p.build) { p.set = new T.Group(); p.build(p.set, this.frame(p)); p.set.visible = false; scene.add(p.set); } }
     const el = (id, h = '') => { const e = document.createElement('div'); e.id = id; e.innerHTML = h; document.body.append(e); return e; }; this.box = el('cut', '<i></i><i></i><h2></h2><p><b></b><span></span></p><button type="button">Pomiń</button>'); this.box.hidden = true; this.box.lastChild.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); this.end(); };
     addEventListener('keydown', e => { if (!this.cut) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && ['Enter', 'Space', 'Escape'].includes(e.code)) this.end(); }, true);
-    this.kh = document.createElement('div'); this.kh.id = 'kasa'; $('gta').append(this.kh); this.show();
+    this.kh = $('kasa'); this.sh = this.cash; if (TOUCH) $('gta').append($('t5'), $('t5k')); this.show();
   },
-  save() { store('misje', { kasa: this.cash, st: this.st }); }, show() { this.kh.textContent = 'Kasa: ' + this.cash.toLocaleString('pl') + ' zł'; },
+  save() { store('misje', { kasa: this.cash, st: this.st }); }, show() { this.kh.firstChild.textContent = this.sh.toLocaleString('pl') + ' zł'; },
+  // licznik dolicza kwotę na oczach gracza, a pod spodem wyskakuje, ile wpadło
+  gain(n) { this.cash = clamp(this.cash + n, 0, 1e9); this.save(); Rich.mine(this.cash); const e = this.kh.lastChild; e.textContent = '+' + n.toLocaleString('pl') + ' zł'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
   // stawki: tyle punktów driftu za 1 zł, najwięcej zł za jeden drift (żeby bączki na parkingu nie robiły milionera), zł za zgubienie policji
   PTS: 100, MAXD: 500, ESC: 500, drift(q) { this.earn(Math.min(this.MAXD, Math.floor(q / this.PTS))); },
-  earn(n) { if (!(n > 0)) return; this.cash = clamp(this.cash + n, 0, 1e9); this.save(); this.show(); const e = document.createElement('span'); e.textContent = ' +' + n; this.kh.append(e); clearTimeout(this.kt); this.kt = setTimeout(() => this.show(), 3000); },
-  pay(n, t) { this.cash = clamp(this.cash + n, 0, 1e9); this.save(); this.show(); UI.toast(`${t} +${n.toLocaleString('pl')} zł`, 6000); },
+  earn(n) { if (n > 0) this.gain(n); },
+  pay(n, t) { this.gain(n); UI.toast(`${t} +${n.toLocaleString('pl')} zł`, 6000); },
   // układ scenki: środek i kierunek z misje.js; [w przód, w prawo] → świat
   frame(p) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); return (x, z) => [p.o[0] + x * c + z * s, p.o[1] - x * s + z * c]; },
   get next() { return MISJE.flatMap(m => m.steps[this.st[m.id]] ? [{ m, p: m.steps[this.st[m.id]], i: this.st[m.id] }] : []); },
@@ -57,6 +59,7 @@ const Story = {
   goal() { const q = this.now; return q && Gps.path ? q.p.goal + ', ' + Gps.km(Gps.len) : ''; },
   dots(f) { for (const q of this.next) f(q.p.at[0], q.p.at[1], q.p.goal || q.m.name); },
   tick(dt) {
+    if (this.sh !== this.cash) { const d = this.cash - this.sh; this.sh += Math.sign(d) * Math.min(Math.abs(d), Math.ceil(Math.abs(d) * Math.min(1, dt * 5))); this.show(); }
     if (this.cut) { this.play(dt); return; } let b = null, bd = 1e9; for (const q of this.next) { const d = Math.hypot(q.p.at[0] - me.x, q.p.at[1] - me.z); if (d < bd) { bd = d; b = q; } } const M = this.mark; M.visible = !!b && bd < 500; if (M.visible) { M.position.set(b.p.at[0], World.ground(...b.p.at), b.p.at[1]); const k = 1 + Math.sin(T0 * 3) * .04; M.scale.set(k, 1, k); }
     const w = this.now; if (w && Gps.to === null && (this.gt += dt) > .7) { this.gt = 0; Gps.path = Gps.route(me.x, me.z, ...w.p.at); Gps.len = Gps.path ? Gps.path.reduce((a, p, i, l) => i ? a + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0, 0) : 0; }
     if (!playing || !b || bd > 45) { this.hint = null; this.near = 0; return; } if (this.hint !== b.p) { this.hint = b.p; UI.toast('Misja: ' + b.m.name + '. Zatrzymaj się w żółtym kole.', 5000); }
