@@ -1,6 +1,6 @@
 # Online join delay
 
-- Status: done, waiting for owner check and review
+- Status: merged to main as v41 on 2026-12-29, authorized by Sebastian
 - Agent: sebastian
 - Branch: `agent/sebastian/online-join` (pushed; the owner opens the PR), includes main up to v40
 
@@ -45,5 +45,5 @@ Two conflicts in `src/main.js`, both sides kept. `Cop.init()` now runs before th
 - In one series HiveMQ confirmed player A's connection late or not within 1.6 s. The freeze may explain part of it; not fully explained. EMQX covered it.
 
 ## Next
-1. Try it on a real phone, then peer review and merge by an owner.
-2. At release, bump `?v=40` in `index.html`.
+1. Try v41 on a real phone (not done before the merge).
+2. Peer review by Dominik is still welcome, especially the Firefox visual changes.
