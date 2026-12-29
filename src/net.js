@@ -46,7 +46,7 @@ const Top = {
 };
 const Net = {
   id: null, live: false, code: '', on: {}, peers: new Map(), srv: [], t0: 0, seen: new Set(), PUB: 'SERWER', MAX: 12,
-  URL: ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'], PRE: 'chmielnik-dryft/g10/', FAST: { s: 1, pg: 1, po: 1, vc: 1 },
+  URL: ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'], PRE: 'chmielnik-dryft/g10/', FAST: { s: 1, pg: 1, po: 1, vc: 1, cp: 1 },
   mk() { return Array.from(crypto.getRandomValues(new Uint8Array(5)), v => 'ABCDEFGHJKLMNPRSTUWXYZ23456789'[v % 29]).join(''); },
   get up() { return this.srv.some(m => m.ok); }, get age() { return Math.round((performance.now() - this.t0) / 1000); },
   // porę i nawierzchnię ustawia ten, kto jest najdłużej
