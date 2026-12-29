@@ -6,7 +6,7 @@ const MISJE = [{
   id: 'klub', name: 'Pod klubem', pay: 5000, steps: [{
     at: [-1704, -722], o: [-1704, -722], yaw: 1.2, me: [0, 0, 0],
     cast: { szurka: { ...SZURKA, p: [11, .6, Math.PI] }, lysy: LYSY, jawor: { ...JAWOR, seat: [0, 1] }, daniel: { ...DANIEL, seat: [-.85, 1] }, bulek: { ...BULEK, seat: [-.85, -1] }, pan: { h: 1.82, jacket: 0x16233f, pants: 0x101623, cap: 0x16233f } },
-    cars: { pol: { police: 1, cfg: { car: 'f34', eng: 'n54', gruz: 0, plate: 'HPD 997' } } },
+    cars: { pol: { police: 't4', cfg: { car: 'f34', eng: 'n54', gruz: 0, plate: 'HPD 997' } } },
     beats: [
       { t: 4.5, cap: 'Pod klubem', cam: [[-9, 3.4, -6], [-6, 2.2, -4]], look: [[6, 1, 0], [9, 1, .5]] },
       { t: 3, cam: [[5.5, 1.3, 1.8], [7.6, 1.2, 1.3]], look: [11, 1, .6], fov: 38 },
