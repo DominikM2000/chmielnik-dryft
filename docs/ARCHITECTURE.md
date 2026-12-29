@@ -14,6 +14,8 @@ Static site on GitHub Pages: plain JavaScript and three.js, no bundler, no packa
 | `src/ui.js`, `src/touch.js`, `src/gps.js`, `src/board.js` | menu and HUD, touch controls, phone and map, player table |
 | `src/audio.js` | synthesized sound |
 | `src/cop.js` | police cars: patrol, chase, fines |
+| `src/story.js` | missions: marker, goal navigation, cutscene player, jointed figures, money |
+| `src/misje.js` | mission content only: places, cast, dialogue, shots. Add new missions here |
 | `vendor/` | three.js bundle and assets packed as scripts (about 32 MB compressed) |
 
 ## Main loop

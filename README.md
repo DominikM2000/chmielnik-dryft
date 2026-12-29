@@ -29,6 +29,7 @@ Potrzebny jest Node 22 lub nowszy oraz Chrome albo Edge (inną ścieżkę podaje
 node tests/multiplayer.mjs     # dwóch graczy na lokalnym serwerze, ok. minuty
 node tests/warmup.mjs          # czy shadery powstają za ekranem ładowania
 node tests/warmup.mjs touch    # to samo w trybie dotykowym
+node tests/missions.mjs        # misje: scenki, wypłata, kasa po odświeżeniu (też z: touch)
 node tests/measure-join.mjs 5  # czas dołączania przez prawdziwe publiczne serwery
 ```
 
