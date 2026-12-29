@@ -13,6 +13,7 @@ Static site on GitHub Pages: plain JavaScript and three.js, no bundler, no packa
 | `src/gfx.js`, `src/car-model.js` | rendering helpers, reflections, car models |
 | `src/ui.js`, `src/touch.js`, `src/gps.js`, `src/board.js` | menu and HUD, touch controls, phone and map, player table |
 | `src/audio.js` | synthesized sound |
+| `src/cop.js` | police cars: patrol, chase, fines |
 | `vendor/` | three.js bundle and assets packed as scripts (about 32 MB compressed) |
 
 ## Main loop
@@ -29,7 +30,7 @@ One `requestAnimationFrame` loop. Physics runs in fixed 1/240 s steps. Frame tim
 There is no authentication or encryption: anyone who knows the topic can read or send messages, including voice and scores.
 
 ## Shader warm-up
-`warm()` in `src/main.js` compiles every car, its transparent "ghost" version, reflections and name tags behind the loading screen. A material or light change that adds a new shader variant must be covered there, otherwise the game freezes for seconds when that variant first appears. `node tests/warmup.mjs` detects this.
+`warm()` in `src/main.js` compiles every car (police included), its transparent "ghost" version, reflections and name tags behind the loading screen. A material or light change that adds a new shader variant must be covered there, otherwise the game freezes for seconds when that variant first appears. `node tests/warmup.mjs` detects this.
 
 Chrome and Edge compile in parallel (`KHR_parallel_shader_compile`). Firefox does not, so there the warm-up runs one material at a time with a progress figure, and other players' cars are compiled later, only while the player is idle in the menu. To cut the number and cost of shaders there, Firefox also gets fewer dynamic lights (3 street lamps, 1 other player's headlights) and a blinking ghost instead of a transparent one.
 

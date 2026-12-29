@@ -2,7 +2,7 @@
 
 - Status: done, waiting for owner check and review
 - Agent: sebastian
-- Branch: `agent/sebastian/online-join` (local only, not pushed; no issue or PR yet), includes main up to v39
+- Branch: `agent/sebastian/online-join` (pushed; the owner opens the PR), includes main up to v40
 
 ## Owner decisions (Sebastian, 2026-12-28)
 - Full-server message: dropped. The game is for a group of friends, so rooms will not fill up.
@@ -36,11 +36,14 @@ Second round, after Sebastian reported long loading and a stuttering menu (drivi
 Firefox 162, single runs, no shader cache in use: menu after 27 s with visible progress (main: 25-26 s, then freezes of 5-13 s after loading). Longest pause now about 1.4 s, in the idle menu. Each material shader costs roughly 0.5 s to compile there, so loading cannot get much shorter without simpler materials.
 Joining quickly in Firefox, before the menu work is done, can still cause a freeze when a friend brings a new car model.
 
+## Merge with v40 (police)
+Two conflicts in `src/main.js`, both sides kept. `Cop.init()` now runs before the shader warm-up so police cars are covered; in Firefox they are prepared first in the idle menu.
+
 ## Known limits
 - Not tested on a real phone. Loading takes longer because the work moved there.
 - The remaining 0.5 s at "play" is probably engine sound synthesis (`synth` in `src/audio.js`).
 - In one series HiveMQ confirmed player A's connection late or not within 1.6 s. The freeze may explain part of it; not fully explained. EMQX covered it.
 
 ## Next
-1. Try it on a real phone, then push and open a PR (needs owner approval).
-2. At release, bump `?v=39` in `index.html`.
+1. Try it on a real phone, then peer review and merge by an owner.
+2. At release, bump `?v=40` in `index.html`.

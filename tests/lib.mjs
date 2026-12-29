@@ -62,7 +62,7 @@ export async function client(url, { init = '', touch = false } = {}) {
     if (touch) { await cmd('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 2, mobile: true }); await cmd('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); }
     if (init) await cmd('Page.addScriptToEvaluateOnNewDocument', { source: init });
     await cmd('Page.navigate', { url });
-    for (let i = 0; ; i++) { if (await run('return !!window.READY')) break; if (i > 200) throw Error('Game did not reach READY'); await sleep(250); }
+    for (let i = 0; ; i++) { if (await run('return !!window.READY')) break; if (errors.length || i > 200) throw Error('Game did not reach READY: ' + errors.join('\n')); await sleep(250); }
     return { run, cmd, errors, close };
   } catch (e) { await close(); throw e; }
 }
