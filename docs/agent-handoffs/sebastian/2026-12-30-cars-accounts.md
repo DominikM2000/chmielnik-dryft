@@ -13,8 +13,8 @@
 - Dominik's files touched: `fuel.js`, `kurier.js` (first line of `init()` moved to `load()`), `net.js` (`Top.setUid()`).
 
 ## Tests
-`node tests/konto.mjs [touch]` (new). Also passed: fuel, courier, missions, multiplayer (10/10), warmup desktop and touch.
-Not run: Firefox, real phone, the worker on real Cloudflare, `konto.mjs touch`, `carport.mjs`.
+`node tests/konto.mjs [touch]` (new). Also passed: `konto`, fuel, courier (each also with touch), carport, missions, multiplayer (10/10), warmup desktop and touch, Firefox with a fresh profile (menu after 25 s, both scenes, no errors).
+Not run: real phone, login in Firefox, the worker on real Cloudflare.
 
 ## Next
 1. Owner's Cloudflare account: `npx wrangler login`, `d1 create`, put `database_id` in `wrangler.toml`, `d1 execute --remote --file schema.sql`, `deploy`, then set `Konto.URL`.
