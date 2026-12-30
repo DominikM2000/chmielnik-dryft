@@ -25,3 +25,6 @@ Phones show level-up, fuel and garage messages only in the toast (`UI.note`), no
 ## After the v51 release
 - v51 is live on `main` and the account server collects device reports (table `logi`).
 - First reports showed an iPhone held at sharpness 1.7 and about 35 fps for minutes: the keeper tried a lower sharpness once, the try gave no clear gain, and it never tried again. `src/touch.js` now repeats the try, less and less often (`dnT`). Covered by `tests/klatki.mjs`; not released yet.
+- Desktop: `UI.weak` measures real frames over 8 s. Below 14 fps it sets low quality and reloads; below 28 fps twice it lowers quality by one step from the next start (`cfg.qn`). A choice made in the menu is final (`cfg.qm`). Off in tests (`?test`).
+- Reports: each stall in `ciecia` also has the time our code took in that frame and what happened within 1.5 s before (menu, map, sharpness, a car or character being built, account save, return to the game).
+- Desktop at maximum quality: reflection shaders of every own car are prepared behind the loading screen (`Gfx.shiny`, `warm`), so changing the car no longer compiles anything. `tests/warmup.mjs` checks it.
