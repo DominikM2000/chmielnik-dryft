@@ -21,3 +21,7 @@ Phones show level-up, fuel and garage messages only in the toast (`UI.note`), no
 
 ## Device reports (requested by Sebastian on 2026-12-30)
 `src/logi.js` sends a technical report every minute to the account server, op `log`, table `logi`. Needs the new table from `server/schema.sql` and a deploy of `server/worker.js`; until then the game works and reports are refused silently. On Sebastian's request it holds the nickname and, for signed-in players, the account e-mail (added by the server from the session). No password, token, IP, room code, chat or voice. Players see a notice on the first start and can switch it off in the menu. Dominik should know about it.
+
+## After the v51 release
+- v51 is live on `main` and the account server collects device reports (table `logi`).
+- First reports showed an iPhone held at sharpness 1.7 and about 35 fps for minutes: the keeper tried a lower sharpness once, the try gave no clear gain, and it never tried again. `src/touch.js` now repeats the try, less and less often (`dnT`). Covered by `tests/klatki.mjs`; not released yet.
