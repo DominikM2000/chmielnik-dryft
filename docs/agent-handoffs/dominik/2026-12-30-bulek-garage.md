@@ -10,5 +10,8 @@
 - `src/world.js`: `Gar.POLY` is one more ploughed area next to `PLAC` and `Pan.POLY`, so trees and snow banks stay off it.
 - `src/gps.js`: `Gar.WAY` joins the route graph. Police routes use only `CHMIELNIK.roads`, so they do not change.
 
+- `src/bulek-auta.js` (new, `PlacAuta`): parked tow truck, dark blue E39 (own shape in `SmallCar.SP.e39`, not sold in the shop) and E36 with the bonnet cut out of the model and opened over a drawn turbo engine. `POS` holds places as in `Gar.pt`, `HIT` the soft collision circles. Static, merged into 18 meshes, hidden beyond 150 m, engine only within 35 m. The third stall stays free.
+
 ## Tests
 All related suites pass. `node tests/bulek.mjs` (new): every car on snow and ice drives in, stops in the ring and reverses out without a touch. Same camera at night: PC 4.6 ms before and 4.2 to 4.6 after, phone view 18.1 and 17.8 ms. Not checked on a real phone.
+Parked cars, camera right in front of them, shown and hidden in turns: phone view 2.4 and 2.2 ms, PC 4.2 and 4.2 ms on the development PC.

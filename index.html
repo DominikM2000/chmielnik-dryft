@@ -102,7 +102,7 @@ const LOAD = { p: 0, T: [], set(p, t) { if (t && t !== this.t && !t.startsWith('
   const code = [
     'src/logi.js?v=54', 'src/touch.js?v=54', 'src/world.js?v=54', 'src/extras.js?v=54', 'src/gfx.js?v=54', 'src/physics.js?v=54', 'src/car-model.js?v=54', 'src/audio.js?v=54', 'src/net.js?v=54',
     'src/voice.js?v=54', 'src/gps.js?v=54', 'src/board.js?v=54', 'src/cop-model.js?v=54', 'src/small-cars.js?v=54', 'src/cop.js?v=54', 'src/story.js?v=54', 'src/fuel.js?v=54',
-    'src/kurier.js?v=54', 'src/postac.js?v=54', 'src/poziom.js?v=54', 'src/garaz.js?v=54', 'src/poradnik.js?v=54', 'src/misje.js?v=54', 'src/ognisko.js?v=54', 'src/szurka.js?v=54', 'src/trzepanie.js?v=54', 'src/wyzwania.js?v=54',
+    'src/kurier.js?v=54', 'src/postac.js?v=54', 'src/poziom.js?v=54', 'src/garaz.js?v=54', 'src/bulek-auta.js?v=54', 'src/poradnik.js?v=54', 'src/misje.js?v=54', 'src/ognisko.js?v=54', 'src/szurka.js?v=54', 'src/trzepanie.js?v=54', 'src/wyzwania.js?v=54',
     'src/styl.js?v=54', 'src/pan.js?v=54', 'src/admin.js?v=54', 'src/konto.js?v=54', 'src/main.js?v=54', 'src/ui.js?v=54'
   ];
   const url = n => 'vendor/' + n + '.js?v=54', all = big.reduce((a, b) => a + b[1], 0), got = big.map(() => 0), say = () => LOAD.set(60 * got.reduce((a, b) => a + b, 0) / all, 'Pobieranie gry'), nap = ms => new Promise(r => setTimeout(r, ms));
