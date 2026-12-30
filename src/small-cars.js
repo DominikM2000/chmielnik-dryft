@@ -19,7 +19,7 @@ const SmallCar = {
     }
   },
   // wspólny układ kabiny (oba auta są prawie tej samej wielkości)
-  rig(D) { return { like: 'e36', mid: 0, H: [[D.top[3][0] - .05, D.hz[1], D.hz[0]], [D.top[3][0] - .05, D.hz[1], D.hz[0] - .12]], TL: [D.rear[0] + .06, (D.tz[2] + D.tz[3]) / 2, D.tz[0] + .04], EX: [[D.rear[0], .24, -.42]], sw: [.27, .800, -.31, .36], clu: [.455, .905, -.31, .30, -.25], eye: [-.27, 1.135, -.31], shift: [.14, .52, 0], mir: [.30, 1.225, 0], con: [.50, .72, 0], hood: 1, roofY: 1.31 }; },
+  rig(D) { return { like: 'e36', mid: 0, H: [[D.top[3][0] - .05, D.hz[1], D.hz[0]], [D.top[3][0] - .05, D.hz[1], D.hz[0] - .12]], TL: [D.rear[0] + .06, (D.tz[2] + D.tz[3]) / 2, D.tz[0] + .04], EX: [[D.rear[0], .24, -.42]], sw: [.27, .755, -.31, .36], clu: [.455, .925, -.31, .30, -.25], eye: [-.27, 1.135, -.31], shift: [.14, .52, 0], mir: [.30, 1.225, 0], con: [.50, .72, 0], hood: 1, roofY: 1.31 }; },
   art: {
     micra: {
       side(a) {

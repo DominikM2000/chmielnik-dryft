@@ -16,7 +16,9 @@ Gra jest do użytku prywatnego, niekomercyjnego (wymaga tego licencja modelu F34
 ## Biblioteki
 - three.js, MIT
 
-BMW jest znakiem towarowym BMW AG. Gra nie jest z nią powiązana.
+Nissan Micra i VW Polo są narysowane w kodzie gry (`src/small-cars.js`), bez cudzych modeli.
+
+BMW, Nissan, Volkswagen i adidas to znaki towarowe swoich właścicieli. Gra nie jest z nimi powiązana.
 
 ## Dane GUGiK (geoportal.gov.pl)
 
