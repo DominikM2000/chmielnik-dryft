@@ -98,6 +98,7 @@ const Szafa = {
 
 // CHODZENIE: gracz obok auta. Auto stoi na ręcznym z wyłączonym silnikiem, reszta gry liczy dalej po aucie
 Object.assign(Actor.P, { run: [.35, .12, 1.35, .35, .12, 1.35, .16, -.05], wave: Actor.P.wave || [.10, .10, .62, 1.35, .28, .95, .02, .02], hello: [.05, .08, .12, 2.7, .25, .5, 0, 0], down: [1.2, .9, .3, 1.2, .9, .3, 0, 0] });
+Actor.P.vape = [.05, .08, .15, 1.06, 0, 1.95, -.04, -.06]; // dłoń przy ustach
 const Foot = {
   on: false, x: 0, z: 0, yaw: 0, v: 0, cy: 0, down: 0, vx: 0, vz: 0, hi: 0, tab: false, face: 0, zf: 0, R: .27, WALK: 1.7, RUN: 5.4, a: null,
   init() { Szafa.load(); Look.set(cfg.pH === undefined ? null : Look.pack()); Szafa.fit(); this.redo(); },
@@ -109,13 +110,13 @@ const Foot = {
   toggle() { this.on ? this.board() : this.exit(); },
   exit() {
     if (!playing || Story.cut) return; const no = Cop.mine ? 'Nie teraz, masz policję na karku.' : me.tum || me.speed > 1.2 ? 'Najpierw zatrzymaj auto.' : ''; if (no) { UI.toast(no, 2500); return; } const p = this.spot(); if (!p) { UI.toast('Nie ma jak otworzyć drzwi. Podjedź kawałek.', 3000); return; }
-    bankDrift(); dropRope(); Paka.ask?.(false); this.eng = !me.dead; me.dead = true; me.vx = me.vz = me.r = 0; [this.x, this.z, this.yaw] = p; this.on = true; this.v = this.down = this.vx = this.vz = this.hi = 0; this.car = [me.x, me.z]; this.cm = camMode; camMode = 1; mouse.yaw = 0; mouse.pitch = 0; this.cy = me.yaw; this.cd = 0; acts = {}; Touch.free?.(); Touch.end?.(); this.a.pose('stand', true); if (Snd.ac) Snd.thud(.5); this.body();
-    UI.toast(TOUCH ? 'Lewy kciuk: chodzenie. Do końca: bieg. Przycisk „Wsiądź” przy aucie.' : `${keyName(keys.gas)} ${keyName(keys.left)} ${keyName(keys.brake)} ${keyName(keys.right)}: chodzenie, Shift: bieg, ${keyName(keys.horn)}: machanie, ${keyName(keys.door)} przy aucie: wsiadasz.`, 7000);
+    bankDrift(); dropRope(); Paka.ask?.(false); this.eng = !me.dead; me.dead = true; me.vx = me.vz = me.r = 0; [this.x, this.z, this.yaw] = p; this.on = true; this.v = this.down = this.vx = this.vz = this.hi = 0; this.car = [me.x, me.z]; this.cm = camMode; camMode = 1; mouse.yaw = 0; mouse.pitch = 0; this.cy = me.yaw; this.cd = 0; acts = {}; Touch.free?.(); Touch.end?.(); this.a.pose('stand', true); this.vlk = 0; if (Snd.ac) Snd.thud(.5); this.body();
+    UI.toast(TOUCH ? 'Lewy kciuk: kierunek. Po prawej Sprint, Chód i Vape: trzymaj i puść. „Wsiądź” działa przy aucie.' : `${keyName(keys.gas)} ${keyName(keys.left)} ${keyName(keys.brake)} ${keyName(keys.right)}: chodzenie, Shift: bieg, ${keyName(keys.horn)}: machanie, ${keyName(keys.vape)}: vape (trzymaj i puść), ${keyName(keys.door)} przy aucie: wsiadasz.`, 7000);
   },
   near() { const q = this.box(me, this.x, this.z); return Math.hypot(q[0], q[1]) < 1.5; },
   board() { if (this.down > 0) return; if (Gar.none) { UI.toast('To jeszcze nie Twoje auto. Podejdź i kup.', 2500); return; } if (!this.near()) { UI.toast('Podejdź do swojego auta, żeby wsiąść.', 2500); return; } this.off(); },
   // z powrotem za kółkiem, także przy lawecie, powrocie na drogę i scence
-  off() { if (!this.on) return; this.on = false; this.v = 0; this.a.hide(); this.a.v = 0; camMode = this.cm; mouse.yaw = mouse.pitch = 0; cs.p.y = 0; cs.y = me.yaw; acts = {}; Touch.free?.(); Touch.end?.(); if (Snd.ac) Snd.thud(.5); if (this.eng && me.dead && !Fuel.dry && me.start()) Snd.ac && Snd.starter(); this.body(); },
+  off() { if (!this.on) return; this.on = false; this.v = 0; this.dark(); this.cough(this.a); this.a.hide(); this.a.v = 0; camMode = this.cm; mouse.yaw = mouse.pitch = 0; cs.p.y = 0; cs.y = me.yaw; acts = {}; Touch.free?.(); Touch.end?.(); if (Snd.ac) Snd.thud(.5); if (this.eng && me.dead && !Fuel.dry && me.start()) Snd.ac && Snd.starter(); this.body(); },
   body() { document.body.classList.toggle('foot', this.on); },
   // wektor od brzegu auta do punktu, w układzie auta; [0, 0] = w środku
   box(c, x, z) { const k = Math.cos(c.yaw), n = Math.sin(c.yaw), dx = x - c.x, dz = z - c.z, l = dx * k - dz * n, w = dx * n + dz * k, S = c.spec, f = S.wb / 2 + S.front, r = -S.wb / 2 - S.rear; return [l - clamp(l, r, f), w - clamp(w, -S.w, S.w), l, w, f, r, S.w]; },
@@ -128,16 +129,31 @@ const Foot = {
   tick(dt) {
     const A = this.a, d = $('tb-door'); if (!A || Story.cut?.p.A.ja === A) return; /* gra w scence */ if (this.on && !Gar.none && Math.hypot(me.x - this.car[0], me.z - this.car[1]) > 7) this.off(); if (!this.on) { if (!this.pre()) A.hide(); if (this.pre()) this.show(dt); return; } this.car = [me.x, me.z]; if (this.pre()) { this.at0 ||= [this.x, this.z, this.yaw]; this.show(dt); return; }
     let mx = 0, my = 0; if (playing && !UI.typing) { my = (acts.gas || down.ArrowUp ? 1 : 0) - (acts.brake || down.ArrowDown ? 1 : 0); mx = (acts.right || down.ArrowRight ? 1 : 0) - (acts.left || down.ArrowLeft ? 1 : 0); }
-    let run = this.shift && playing; if (TOUCH && playing && (Touch.sx || Touch.sy)) { mx = Touch.sx; my = -Touch.sy; run = Math.hypot(mx, my) > .92; } const g = playing && [...(navigator.getGamepads?.() || [])].find(q => q && q.connected); if (g) { const ax = g.axes[0] || 0, ay = g.axes[1] || 0; if (Math.hypot(ax, ay) > .18) { mx = ax; my = -ay; run = (g.buttons[7]?.value || 0) > .3 || (g.buttons[0]?.value || 0) > .5; } const rx = g.axes[2] || 0; if (Math.abs(rx) > .15) { mouse.yaw = -rx * 2.6 * dt; mouse.idle = 0; } }
+    let run = this.shift && playing; if (TOUCH && playing && (Touch.sx || Touch.sy)) { mx = Touch.sx; my = -Touch.sy; run = Math.hypot(mx, my) > .92; } if (TOUCH && playing && (acts.run || acts.walk)) { /* bez kierownicy pod kciukiem: prosto przed siebie */ if (Math.hypot(mx, my) < .15) { mx = 0; my = 1; } run = !!acts.run; } const g = playing && [...(navigator.getGamepads?.() || [])].find(q => q && q.connected); if (g) { const ax = g.axes[0] || 0, ay = g.axes[1] || 0; if (Math.hypot(ax, ay) > .18) { mx = ax; my = -ay; run = (g.buttons[7]?.value || 0) > .3 || (g.buttons[0]?.value || 0) > .5; } const rx = g.axes[2] || 0; if (Math.abs(rx) > .15) { mouse.yaw = -rx * 2.6 * dt; mouse.idle = 0; } }
+    if (!acts.vape) this.vlk = 0; const vap = acts.vape && playing && !UI.typing && !this.vlk && !(this.down > 0); if (vap) run = false;
     // kierunek względem kamery; kamera sama wolno wraca za plecy
     this.cy += mouse.yaw; mouse.yaw = 0; const L = Math.min(1, Math.hypot(mx, my)); let want = 0; if (this.down > 0) { this.down -= dt; const k = Math.exp(-dt * 2.4); this.x += this.vx * dt; this.z += this.vz * dt; this.vx *= k; this.vz *= k; this.v = 0; } else if (L > .12) { want = (run ? this.RUN : this.WALK) * (run ? 1 : L); const a = this.cy + Math.atan2(-mx, my); this.yaw += Cop.wrap(a - this.yaw) * (1 - Math.exp(-dt * 11)); this.hi = 0; if (!mouse.drag && mouse.idle > .8) this.cy += clamp(Cop.wrap(this.yaw - this.cy), -1.2, 1.2) * Math.min(1, dt * (run ? 1.5 : .9)); }
     this.v += (want - this.v) * (1 - Math.exp(-dt * 9)); if (this.v < .03 && !want) this.v = 0; this.x += Math.cos(this.yaw) * this.v * dt; this.z -= Math.sin(this.yaw) * this.v * dt; if (this.hi > 0) this.hi -= dt;
     for (let i = 0; i < 2; i++) { const h = World.hit(this.x, this.z, this.R); if (h) { this.x += h.nx * h.depth; this.z += h.nz * h.depth; } } this.car1(me); for (const o of others.values()) if (o.buf.length && !o.ghost) this.car1(o.car); for (const u of Cop.units) if (u.m.root.visible) this.car1(u.car);
-    this.draw(A, this.x, this.z, this.yaw, this.v, (this.hi > 0 ? 2 : 0) | (this.down > 0 ? 4 : 0), dt); if (d) d.classList.toggle('dim', !this.near());
+    this.draw(A, this.x, this.z, this.yaw, this.v, (this.hi > 0 ? 2 : 0) | (this.down > 0 ? 4 : 0) | (vap ? 8 : 0), dt); this.puffs = A.w && (A.w.in || A.w.ex > 0); if (vap && !A.w.in && A.w.t >= this.FULL + .6) this.vlk = 1; /* płuca pełne: wypuszcza sam */ if (d) d.classList.toggle('dim', !this.near());
   },
+  // ---------- VAPE: trzymanie = wdech, puszczenie = chmura tym większa, im dłuższy wdech. Kolega wysyła tylko „wciąga”, resztę liczy każdy u siebie
+  FULL: 2.8, // sekundy do pełnych płuc
+  vape(A, inh, dt) {
+    let w = A.w; if (!w) { if (!inh) return ''; w = A.w = { k: 0, t: 0, ex: 0, s: 0, n: 0, m: 0, see: 0, in: false, snd: null }; const g = w.g = new T.Group(), G = this.vg ||= [new T.BoxGeometry(.05, .12, .03).translate(.035, -.02, 0), new T.CylinderGeometry(.011, .009, .05, 8).translate(.035, -.105, 0), new T.SphereGeometry(.0085, 8, 6).translate(.035, .015, .016)]; this.vm ||= Object.assign(fmat(0x101114, .4).clone(), { emissive: new T.Color(0x35ffd8), emissiveIntensity: 2.5 }); g.add(new T.Mesh(G[0], fmat(0x44b0a0, .3, .3)), new T.Mesh(G[1], fmat(0x17181b, .45, .5)), w.led = new T.Mesh(G[2], this.vm)); A.J.r.h.add(g); }
+    const near = cam.position.distanceToSquared(A.g.position) < 3600;
+    if (inh && !(w.ex > 0) && w.t < this.FULL + .6) { if (!w.in) { w.in = true; w.k = w.t = 0; if (A === this.a) w.snd = this.wdech(); } w.t += dt; w.k = Math.min(1, w.t / this.FULL); w.see = 1.2; }
+    else if (w.in) { this.cough(A); if (w.k > .05) { w.s = w.k; w.ex = .3 + 1.15 * w.k; w.n = 0; if (near && Snd.ac?.state === 'running') Snd.burst(Snd.out, 1150, .5, (A === this.a ? .16 : .06) * (.4 + .6 * w.k), .5 + w.k, 'bandpass'); } }
+    if (!inh) w.t = 0; if (w.ex > 0) { w.ex -= dt; w.see = 1.2; w.n += dt * (26 + 50 * w.s); const n = Math.min(w.n | 0, 5); w.n -= w.n | 0; if (n && near) this.cloud(A, n, .55 + .95 * w.s); } w.see -= dt; w.g.visible = w.see > 0; w.led.visible = w.in; w.m += ((w.in ? 1 : 0) - w.m) * (1 - Math.exp(-dt * 9)); return w.in ? 'vape' : w.ex > 0 ? 'wydech' : '';
+  },
+  cough(A) { const w = A && A.w; if (!w) return; w.in = false; if (w.snd) { w.snd(); w.snd = null; } },
+  // szum wciąganego powietrza z trzaskaniem grzałki, cichnie po puszczeniu
+  wdech() { const a = Snd.ac; if (!a || a.state !== 'running') return null; const s = Snd.src(Snd.noise), b = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime; b.type = 'bandpass'; b.frequency.setValueAtTime(1700, t); b.frequency.linearRampToValueAtTime(3000, t + this.FULL); b.Q.value = .9; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.07, t + .25); s.connect(b).connect(g).connect(Snd.out); s.start(); return () => { const n = a.currentTime; g.gain.cancelScheduledValues(n); g.gain.setTargetAtTime(0, n, .04); s.stop(n + .3); }; },
+  cloud(A, n, v) { const m = A.head.localToWorld(V3(.15, .07, 0)), c = Math.cos(A.yaw), s = -Math.sin(A.yaw), r = () => Math.random() - .5; for (let i = 0; i < n; i++) { const w = v * (.4 + Math.random() * 1.5) + A.v, h = Math.max(v, .5) * .8; FX.puff(m.x, m.y, m.z, c * w + r() * h, .12 + r() * h, s * w + r() * h, .09 + Math.random() * .1, 2 + Math.random() * 1.3, ...(TIMES[cfg.time].lamp ? [.17, .8, .85, .88] : [.55, 1.25, 1.3, 1.35]), 3.4, -.06); } },
   draw(A, x, z, yaw, v, f, dt) {
-    A.x = x; A.z = z; A.yaw = yaw; A.v = f & 4 ? 0 : v; A.g.visible = true; A.pose(f & 4 ? 'down' : v > 3.2 ? 'run' : f & 2 ? 'hello' : 'stand'); A.tick(dt); if (f & 2 && !(f & 4)) A.J.r.e.rotation.z = .5 + Math.sin(T0 * 9) * .35; const t = A.lie = (A.lie || 0) + ((f & 4 ? 1 : 0) - (A.lie || 0)) * (1 - Math.exp(-dt * (f & 4 ? 9 : 5))); A.g.rotation.z = t * 1.5; if (t > .01) A.g.position.y += t * .16;
-    const b = T0 * .29 + (A.o.h * 7) % 1; A.face.set(f & 2 ? .8 : .12, b % 1 < .02 ? .05 : 0); A.face.fine.visible = cam.position.distanceToSquared(A.g.position) < 200;
+    const vp = this.vape(A, !!(f & 8) && !(f & 4), dt); A.y0 = undefined; /* scenka mogła zostawić wysokość swojej podłogi */
+    A.x = x; A.z = z; A.yaw = yaw; A.v = f & 4 ? 0 : v; A.g.visible = true; A.pose(f & 4 ? 'down' : vp ? vp : v > 3.2 ? 'run' : f & 2 ? 'hello' : 'stand'); A.tick(dt); if (A.w && A.w.m > .01) A.J.r.a.rotation.y = A.w.m; /* łokieć na zewnątrz, dłoń przy ustach */ if (f & 2 && !vp && !(f & 4)) A.J.r.e.rotation.z = .5 + Math.sin(T0 * 9) * .35; const t = A.lie = (A.lie || 0) + ((f & 4 ? 1 : 0) - (A.lie || 0)) * (1 - Math.exp(-dt * (f & 4 ? 9 : 5))); A.g.rotation.z = t * 1.5; if (t > .01) A.g.position.y += t * .16;
+    const b = T0 * .29 + (A.o.h * 7) % 1; A.face.set(f & 2 ? .8 : vp ? 0 : .12, vp === 'wydech' ? .45 : vp ? .12 : b % 1 < .02 ? .05 : 0); A.face.fine.visible = cam.position.distanceToSquared(A.g.position) < 200;
   },
   // ---------- kamera za plecami, nie wchodzi w budynki ani pod ziemię
   camera(dt) {
@@ -153,9 +169,11 @@ const Foot = {
     cam.position.set(x + fx * d + rx * s, y + ly + lerp(.25, .04, k), z + fz * d + rz * s); cam.lookAt(x + rx * s, y + ly, z + rz * s); if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); }
   },
   // lampka z kabiny doświetla postać w menu, jak twarze w scenkach
-  light() { const l = Lt.cab; if (!this.pre() || !this.at0) { if (this.ld) { l.distance = this.ld; l.color.setHex(0xffa468); this.ld = 0; } return; } this.ld ||= l.distance; const [x, z, w] = this.at0; l.position.set(x + Math.cos(w) * 1.7, World.ground(x, z) + 2.05, z - Math.sin(w) * 1.7); l.distance = 7; l.color.setHex(0xffe4d0); l.intensity = TIMES[cfg.time].lamp ? 6 : 0; },
-  // ---------- koledzy: [pieszo + 2 macha + 4 leży, x, z, kierunek, prędkość] na końcu wiadomości o pozycji
-  net() { return this.on ? [1 | (this.hi > 0 ? 2 : 0) | (this.down > 0 ? 4 : 0), rd(this.x), rd(this.z), rd(this.yaw, 100), rd(this.v, 10)] : [0]; },
+  dark() { const l = Lt.cab; if (this.ld) { l.distance = this.ld; l.color.setHex(0xffa468); this.ld = 0; } },
+  light() { const l = Lt.cab; if (this.on && playing && !Story.cut && !this.pre() && TIMES[cfg.time].lamp) { /* pieszo po zmroku: to samo światło od strony kamery, żeby postać nie zlewała się z tłem */ this.ld ||= l.distance; const dx = cam.position.x - this.x, dz = cam.position.z - this.z, d = Math.hypot(dx, dz) || 1; l.position.set(this.x + dx / d * 1.5, World.ground(this.x, this.z) + 2.2, this.z + dz / d * 1.5); l.distance = 4.2; l.color.setHex(0xdfe8ff); l.intensity = 2.6; return; }
+    if (!this.pre() || !this.at0) { this.dark(); return; } this.ld ||= l.distance; const [x, z, w] = this.at0; l.position.set(x + Math.cos(w) * 1.7, World.ground(x, z) + 2.05, z - Math.sin(w) * 1.7); l.distance = 7; l.color.setHex(0xffe4d0); l.intensity = TIMES[cfg.time].lamp ? 6 : 0; },
+  // ---------- koledzy: [pieszo + 2 macha + 4 leży + 8 wciąga bucha, x, z, kierunek, prędkość] na końcu wiadomości o pozycji
+  net() { return this.on ? [1 | (this.hi > 0 ? 2 : 0) | (this.down > 0 ? 4 : 0) | (this.a?.w?.in ? 8 : 0), rd(this.x), rd(this.z), rd(this.yaw, 100), rd(this.v, 10)] : [0]; },
   other(o, A, B, k, dt) {
     if (!o.ped) return; /* radiowozy i auta ze scenek */ const f = B[23] | 0; if (!(f & 1)) { o.ped.hide(); return; } const q = A[23] & 1 && Math.hypot(A[24] - B[24], A[25] - B[25]) < 12 ? A : B, x = lerp(q[24], B[24], k), z = lerp(q[25], B[25], k); if (Math.hypot(x - cam.position.x, z - cam.position.z) > 220) o.ped.hide(); else this.draw(o.ped, x, z, q[26] + Cop.wrap(B[26] - q[26]) * k, clamp(B[27], 0, 7), f, dt); o.tag.position.set(x, World.ground(x, z) + o.ped.o.h + .32, z);
   },
