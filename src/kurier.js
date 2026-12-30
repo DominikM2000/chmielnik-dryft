@@ -84,8 +84,9 @@ const PAWEL = 'Young Paweł raper', WALL = [-2634.8, -1010.9, -.755, -.656], // 
 const Paka = {
   // zł za kurs i kara od policji za towar (dolicza się do zwykłego mandatu)
   JOB: { szklo: { pay: 5000, fine: 1500, n: 'Paczka' }, jaranie: { pay: 300, fine: 0, n: 'Paka jarania' } }, MAX: 2, R: 3.4, job: null, day: '', n: 0, gt: 9, len: 0, away: true, near: 0, sT: 9,
+  load() { const s = store('paka' + Top.SUF) || {}; this.day = String(s.d || ''); this.n = clamp(s.n | 0, 0, this.MAX); this.job = null; const j = s.j; if (j && ['x', 'z', 'yaw', 'f', 'r'].every(k => Number.isFinite(j[k]))) this.job = { k: j.k === 'jaranie' ? 'jaranie' : 'szklo', x: j.x, z: j.z, yaw: j.yaw, f: j.f, r: j.r, n: String(j.n || 'gmina').slice(0, 30) }; },
   init() {
-    const s = store('paka' + Top.SUF) || {}; this.day = String(s.d || ''); this.n = clamp(s.n | 0, 0, this.MAX); const j = s.j; if (j && ['x', 'z', 'yaw', 'f', 'r'].every(k => Number.isFinite(j[k]))) this.job = { k: j.k === 'jaranie' ? 'jaranie' : 'szklo', x: j.x, z: j.z, yaw: j.yaw, f: j.f, r: j.r, n: String(j.n || 'gmina').slice(0, 30) };
+    this.load();
     Object.assign(Actor.P, { wall: [.10, .10, .62, .10, .10, .62, -.10, .10], call: Actor.P.call, wave: [.10, .10, .62, 1.35, .28, .95, .02, .02], carry: [.42, -.06, 1.18, .42, -.06, 1.18, -.04, .05], give: [.95, -.05, .45, .95, -.05, .45, .10, .08], trunk: [.95, .05, .35, .95, .05, .35, .62, .1], shank: [.10, .10, .62, .95, .18, .95, .05, .02], fuck: [.10, .10, .62, 1.30, .50, 1.62, -.02, -.02] });
     const [wx, wz, nx, nz] = WALL, D = 6.6; this.spot = [wx + nx * D, wz + nz * D]; const yaw = Math.atan2(nz, -nx);
     // ---------- Young Paweł: kaptur, bluza, łańcuch, dresy z paskami

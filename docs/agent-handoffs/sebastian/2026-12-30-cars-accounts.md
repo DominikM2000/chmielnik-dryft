@@ -1,0 +1,22 @@
+# Nissan Micra, VW Polo, player accounts (v47, not released)
+
+- Agent: sebastian. Branches: `agent/sebastian/micra-polo` (cars), `agent/sebastian/konta` (accounts, on top of it). Local only
+
+## Cars
+- `src/small-cars.js`: Micra K11 and Polo 6N drawn in code on Dominik's `CopCar.shell`; adidas logo on the Polo hood. Rear-wheel drive like every car here. Players on older versions see them as an E46.
+- `src/car-model.js`: hooks for both cars; the driver's sleeves stay hidden until first posed (they used to stand upright under the car).
+
+## Accounts
+- `src/konto.js`: login in the menu. E-mail and password may be made up; one account per e-mail. Without an account the game works as before. Saved: money, missions, record, fuel, parcels, nick, ranking id. localStorage stays the working copy; the account is a synced copy. Two devices: `mix()` adds up the money, `pid` recognises a save whose reply was lost.
+- `server/worker.js` + `schema.sql`: Cloudflare Worker with D1. The browser sends a PBKDF2 key, never the password; the database keeps a salted hash of that key. Login attempts are limited. `server/dev.mjs` runs the same code locally on SQLite.
+- `Konto.URL` is empty, so on the public site accounts stay hidden until the server is deployed.
+- Dominik's files touched: `fuel.js`, `kurier.js` (first line of `init()` moved to `load()`), `net.js` (`Top.setUid()`).
+
+## Tests
+`node tests/konto.mjs [touch]` (new). Also passed: fuel, courier, missions, multiplayer (10/10), warmup desktop and touch.
+Not run: Firefox, real phone, the worker on real Cloudflare, `konto.mjs touch`, `carport.mjs`.
+
+## Next
+1. Owner's Cloudflare account: `npx wrangler login`, `d1 create`, put `database_id` in `wrangler.toml`, `d1 execute --remote --file schema.sql`, `deploy`, then set `Konto.URL`.
+2. Later: police escape mission.
+- Limits: no password reset. Results come from the browser, so a player can cheat. Rankings still go through the public MQTT brokers.

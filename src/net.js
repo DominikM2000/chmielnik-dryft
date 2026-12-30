@@ -33,7 +33,8 @@ const Mq = {
 const Top = {
   // ?test: automatyczne testy; gra otwarta z dysku ma własną listę, żeby próby nie mieszały w prawdziwej
   SUF: /[?&]test\b/.test(location.search) ? '-test' : location.protocol === 'file:' || /^(localhost|127\.|192\.168\.)/.test(location.hostname) ? '-lokal' : '', NAME: 'top', TITLE: 'Top 3 pkt za drift', MAX: 1e7, WAIT: 50, UNIT: '', get TOPIC() { return 'chmielnik-dryft/g10/' + this.NAME + this.SUF; }, L: [], uid: '',
-  init() { this.uid = store('uid') || ''; if (!/^[a-z0-9]{10}$/.test(this.uid)) store('uid', this.uid = Array.from(crypto.getRandomValues(new Uint8Array(10)), v => (v % 36).toString(36)).join('')); this.L = []; this.merge(store(this.NAME + this.SUF)); if (this.my > 0) this.mine(this.my); }, get my() { return score.best; },
+  setUid() { this.uid = store('uid') || ''; if (!/^[a-z0-9]{10}$/.test(this.uid)) store('uid', this.uid = Array.from(crypto.getRandomValues(new Uint8Array(10)), v => (v % 36).toString(36)).join('')); },
+  init() { this.setUid(); this.L = []; this.merge(store(this.NAME + this.SUF)); if (this.my > 0) this.mine(this.my); }, get my() { return score.best; },
   // ten sam nick na telefonie i komputerze to jedna osoba: zostaje lepszy wynik
   key(n) { return n.trim().toLowerCase(); }, one(l) { const S = new Set(); return l.sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1)).filter(e => { const k = this.key(e[1]); return !S.has(k) && S.add(k); }).slice(0, 10); },
   // zwraca true, gdy lista się zmieniła

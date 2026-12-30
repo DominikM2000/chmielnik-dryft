@@ -1,0 +1,75 @@
+// KONTO: e-mail i hasło (mogą być zmyślone), a na nim kasa, misje, rekord, paliwo i paczki. Bez konta gra się jak dotąd, wyniki zostają na urządzeniu.
+// Gra zawsze czyta i zapisuje localStorage; konto tylko dosyła zmiany na serwer i dolicza to, co wpadło na innym urządzeniu
+const Konto = {
+  // adres serwera; pusty = kont jeszcze nie ma i menu o nich nie wspomina. Lokalnie i w testach adres z gruz.api
+  URL: '', API: '', mail: '', tok: '', rev: 0, base: null, sent: null, busy: false, form: false,
+  KOM: { zajete: 'Na ten e-mail jest już konto. Zaloguj się albo wpisz inny.', haslo: 'Zły e-mail albo hasło.', mail: 'E-mail musi mieć małpę, np. 1@test.pl.', limit: 'Za dużo prób. Spróbuj za 15 minut.', siec: 'Nie ma połączenia z serwerem kont. Spróbuj za chwilę.', sesja: 'Zaloguj się jeszcze raz.' },
+  init() {
+    if (!(this.API = Top.SUF ? store('api') || '' : this.URL)) return; const s = store('konto') || {}; if (typeof s.mail === 'string') Object.assign(this, { mail: s.mail, tok: s.tok || '', rev: s.rev | 0, base: s.base || null, sent: s.sent || null });
+    const b = this.box = document.createElement('div'); b.id = 'konto'; $('side').querySelector('h1').after(b); this.draw(); if (this.tok) this.pull();
+    setInterval(() => this.tick(), 5000); for (const n of ['pagehide', 'visibilitychange']) addEventListener(n, () => { if (n === 'pagehide' || document.hidden) this.push(true); }); addEventListener('online', () => this.pull());
+  },
+  keep() { store('konto', { mail: this.mail, tok: this.tok, rev: this.rev, base: this.base, sent: this.sent }); },
+  // ---------- postęp gracza
+  now() { return { uid: Top.uid, nick: cfg.nick || '', best: score.best, kasa: Story.cash, st: { ...Story.st }, waha: { f: Math.round(Fuel.f * 1000) / 1000, u: Fuel.used }, paka: { d: Paka.day, n: Paka.n, j: Paka.job } }; },
+  fresh() { return { uid: '', nick: '', best: 0, kasa: 0, st: {}, waha: null, paka: null }; },
+  put(d) {
+    d = d || {}; store('uid', d.uid || ''); Top.setUid(); store('best', score.best = clamp(Math.round(+d.best) || 0, 0, Top.MAX)); store('misje', { kasa: d.kasa, st: d.st }); store('waha' + Top.SUF, d.waha || {}); store('paka' + Top.SUF, d.paka || {}); Story.load(); Fuel.load(); Paka.load(); Fuel.hud();
+    const n = clean(d.nick || '', 16); if (n !== cfg.nick) { cfg.nick = n; $('in-nick').value = n; save(); rebuild(); if (Net.live) Net.send({ t: 'cfg', c: pubCfg() }); } if (score.best) Top.mine(score.best); Rich.mine(Story.cash);
+  },
+  // to samo konto na dwóch urządzeniach: kasa z serwera plus to, co wpadło albo ubyło tutaj od ostatniego zapisu
+  mix(b, m, s) {
+    const pick = k => JSON.stringify(m[k]) !== JSON.stringify(b[k]) ? m[k] : s[k], st = { ...s.st }; for (const k in m.st) st[k] = Math.max(st[k] | 0, m.st[k] | 0); const p = { ...pick('paka') }; if (s.paka && b.paka && m.paka && m.paka.d === s.paka.d) p.n = b.paka.d === m.paka.d ? s.paka.n + m.paka.n - b.paka.n : s.paka.n + m.paka.n;
+    return { uid: s.uid, nick: pick('nick'), best: Math.max(s.best || 0, m.best), kasa: r2((s.kasa || 0) + m.kasa - (b.kasa || 0)), st, waha: { ...pick('waha'), u: s.waha?.u || m.waha.u ? 1 : 0 }, paka: p };
+  },
+  // stan z serwera po przerwie albo konflikcie
+  meet(s) {
+    if (this.sent && s.pid === this.sent.pid) this.base = this.sent.data; // mój poprzedni zapis doszedł, tylko odpowiedź zginęła
+    else if (s.rev !== this.rev) { const d = this.base ? this.mix(this.base, this.now(), s.data) : s.data; this.put(d); this.base = s.data; }
+    this.rev = s.rev; this.sent = null; this.keep();
+  },
+  // ---------- serwer
+  async ask(q, keepalive = false) {
+    let r, o; try { r = await fetch(this.API, { method: 'POST', body: JSON.stringify(q), keepalive, signal: keepalive ? undefined : AbortSignal.timeout(12000) }); o = await r.json(); } catch { throw Object.assign(Error('siec'), { code: 'siec' }); }
+    if (!r.ok) { if (o.e === 'sesja') { this.tok = ''; this.keep(); this.draw(); } throw Object.assign(Error(o.e), { code: o.e, o }); } return o;
+  },
+  async key(mail, pass) { const E = new TextEncoder(), k = await crypto.subtle.importKey('raw', E.encode(pass), 'PBKDF2', false, ['deriveBits']), b = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: E.encode('chmielnik-dryft|' + mail), iterations: 300000 }, k, 256); return Array.from(new Uint8Array(b), v => v.toString(16).padStart(2, '0')).join(''); },
+  pid() { return Array.from(crypto.getRandomValues(new Uint8Array(8)), v => v.toString(16).padStart(2, '0')).join(''); },
+  get dirty() { return !!this.tok && JSON.stringify(this.now()) !== JSON.stringify(this.base); },
+  // paliwo ubywa cały czas, więc samo paliwo leci najwyżej raz na minutę
+  tick() { if (!this.tok || this.busy || Story.cut) return; if (this.lost) { this.pull(); return; } const n = this.now(), b = this.base || {}; if (JSON.stringify({ ...n, waha: 0 }) !== JSON.stringify({ ...b, waha: 0 }) || ++this.w > 11 && this.dirty) this.push(); }, w: 0,
+  async pull() { if (!this.tok || this.busy || Story.cut) return; this.busy = true; try { this.meet(await this.ask({ op: 'stan', tok: this.tok })); this.lost = false; } catch (e) { this.lost = e.code !== 'sesja'; } this.busy = false; this.draw(); if (!this.lost) await this.push(); },
+  async push(bye) {
+    if (!this.dirty || (bye ? this.sent : this.busy || Story.cut)) return; this.busy = true; this.w = 0;
+    for (let i = 0; i < 4; i++) {
+      const data = this.now(), pid = this.pid(), rev = this.rev; if (this.sent && !bye) { try { this.meet(await this.ask({ op: 'stan', tok: this.tok })); } catch { this.lost = true; break; } if (!this.dirty) { this.lost = false; break; } continue; }
+      if (this.sent) break; this.sent = { pid, data }; this.keep();
+      try { const o = await this.ask({ op: 'zapisz', tok: this.tok, rev, pid, data }, bye); this.rev = o.rev; this.base = data; this.sent = null; this.keep(); this.lost = false; break; }
+      catch (e) { if (e.code === 'stare') { this.meet(e.o); continue; } /* także własny zapis powtórzony przez przeglądarkę: meet pozna go po pid */ if (e.code !== 'siec') { this.sent = null; this.keep(); } this.lost = e.code !== 'sesja'; break; }
+    }
+    this.busy = false; this.draw();
+  },
+  // ---------- logowanie
+  async enter(op, mail, pass) {
+    mail = mail.trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+$/.test(mail) || mail.length > 80) return this.KOM.mail; if (pass.length < 4) return 'Hasło musi mieć co najmniej 4 znaki.'; if (!crypto.subtle) return 'Logowanie działa tylko na stronie z https.'; if (this.busy) return 'Chwila, trwa zapis. Spróbuj jeszcze raz.';
+    this.busy = true; try {
+      const key = await this.key(mail, pass), pid = this.pid(), data = this.now(), o = await this.ask(op === 'nowe' ? { op, mail, key, data, pid } : { op, mail, key }), back = this.mail === mail && this.base;
+      if (op === 'nowe') { store('gosc', null); this.base = data; this.rev = o.rev; this.sent = null; } // postęp gościa przechodzi na nowe konto
+      else if (back) { this.tok = o.tok; this.meet(o); } else { if (!this.mail) store('gosc', data); this.put(o.data); this.base = o.data; this.rev = o.rev; this.sent = null; }
+      this.mail = mail; this.tok = o.tok; this.lost = this.form = false; this.keep(); return '';
+    } catch (e) { return this.KOM[e.code] || 'Serwer kont ma problem. Spróbuj za chwilę.'; } finally { this.busy = false; this.draw(); }
+  },
+  async leave() {
+    if (this.busy) return 'Chwila, trwa zapis. Spróbuj jeszcze raz.'; if (this.tok) { bankDrift(); await this.push(); if (this.dirty) return 'Nie mogę zapisać wyników na koncie, więc nie wylogowuję. Sprawdź internet.'; this.ask({ op: 'wyloguj', tok: this.tok }).catch(() => { }); }
+    this.mail = this.tok = ''; this.base = this.sent = null; this.rev = 0; this.lost = this.form = false; store('konto', null); this.put(store('gosc') || this.fresh()); store('gosc', null); this.draw(); return '';
+  },
+  // ---------- menu
+  draw() {
+    const b = this.box; if (!b) return; const old = b.querySelector('form'); if (this.form && old) return; b.replaceChildren(); const mk = (t, p, o = {}) => { const e = Object.assign(document.createElement(t), o); p.append(e); return e; };
+    if (this.tok) { mk('span', b, { textContent: this.mail }); mk('small', b, { textContent: this.lost ? 'Brak połączenia, wyniki czekają na zapis' : 'Wyniki zapisane na koncie' }); const q = mk('button', b, { type: 'button', textContent: 'Wyloguj' }); q.onclick = async () => { q.disabled = true; $('err').textContent = await this.leave(); q.disabled = false; }; return; }
+    if (!this.form) { mk('span', b, { textContent: this.mail ? 'Zaloguj się jeszcze raz' : 'Grasz bez konta' }); mk('small', b, { textContent: this.mail || 'Wyniki są tylko na tym urządzeniu' }); mk('button', b, { type: 'button', textContent: 'Zaloguj się' }).onclick = () => { this.form = true; this.draw(); b.querySelector('input').focus(); }; return; }
+    const f = mk('form', b), i = mk('input', f, { type: 'text', inputMode: 'email', name: 'username', autocomplete: 'username', placeholder: 'E-mail, np. 1@test.pl', maxLength: 80, value: this.mail }), p = mk('input', f, { type: 'password', name: 'password', autocomplete: 'current-password', placeholder: 'Hasło', maxLength: 100 }); i.setAttribute('aria-label', 'E-mail'); i.autocapitalize = 'off'; i.spellcheck = false; p.setAttribute('aria-label', 'Hasło');
+    const L = mk('button', f, { type: 'submit', textContent: 'Zaloguj' }), N = mk('button', f, { type: 'button', textContent: 'Załóż konto' }), x = mk('button', f, { type: 'button', textContent: 'Anuluj' }), m = mk('p', f, { role: 'alert' }); mk('small', f, { textContent: 'E-mail może być zmyślony. Zapamiętaj hasło, bo nie da się go odzyskać, i nie podawaj hasła do prawdziwej poczty.' });
+    const go = async op => { for (const q of [L, N, x]) q.disabled = true; m.textContent = 'Chwila…'; const t = await this.enter(op, i.value, p.value); m.textContent = t; for (const q of [L, N, x]) q.disabled = false; if (!t) UI.toast(op === 'nowe' ? 'Konto założone. Wyniki będą się na nim zapisywać.' : 'Zalogowano. Wczytałem Twoje wyniki.', 4000); }; f.onsubmit = e => { e.preventDefault(); go('loguj'); }; N.onclick = () => go('nowe'); x.onclick = () => { this.form = false; b.replaceChildren(); this.draw(); };
+  }
+};

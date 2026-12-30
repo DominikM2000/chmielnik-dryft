@@ -6,8 +6,9 @@ const Fuel = {
   // spalanie: litry na km spokojnie i dodatek na pełnym gazie (razem ok. 12 l na 100 km ostrej jazdy), a na postoju litry na godzinę: wolne obroty i dodatek przy odcince
   KM: [.095, .055], IDLE: [.8, 14],
   f: 0, used: 0, low: false, spots: [], open: false, pour: null, t: 0, gt: 9, sv: 0, len: 0,
+  load() { const s = store('waha' + Top.SUF) || {}, v = +s.f; this.used = s.u ? 1 : 0; this.f = s.f !== undefined && Number.isFinite(v) ? clamp(v, 0, this.TANK) : this.FIRST; this.sv = this.f; },
   init() {
-    const s = store('waha' + Top.SUF) || {}, v = +s.f; this.used = s.u ? 1 : 0; this.f = s.f !== undefined && Number.isFinite(v) ? clamp(v, 0, this.TANK) : this.FIRST; this.sv = this.f;
+    this.load();
     const p = World.sta, cx = (p[0][0] + p[2][0]) / 2, cz = (p[0][1] + p[2][1]) / 2, a = Math.atan2(-(p[1][1] - p[0][1]), p[1][0] - p[0][0]), c = Math.cos(a), q = Math.sin(a), F = (x, z) => [cx + x * c + z * q, cz - x * q + z * c]; this.at = [cx, cz]; this.spots = [F(0, 0), F(7.4, 0)];
     const M = o => new T.MeshBasicMaterial({ color: 0x35e06a, transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }), m1 = M(.035), m2 = M(.3), g1 = new T.CylinderGeometry(this.R, this.R, 1.5, 40, 1, true).translate(0, .65, 0), g2 = new T.TorusGeometry(this.R, .09, 8, 48).rotateX(Math.PI / 2).translate(0, .12, 0);
     this.marks = this.spots.map(([x, z]) => { const g = new T.Group(); g.add(new T.Mesh(g1, m1), new T.Mesh(g2, m2)); g.position.set(x, World.ground(x, z), z); g.visible = false; scene.add(g); return g; }); this.sign(F, a);

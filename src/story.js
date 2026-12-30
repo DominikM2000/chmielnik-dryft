@@ -36,8 +36,9 @@ class Actor {
 const lerp3 = ([a, b], k) => a.map((v, i) => lerp(v, b[i], k));
 const Story = {
   cut: null, cars: [], st: {}, cash: 0, near: 0, gt: 9,
+  load() { const s = store('misje') || {}; this.cash = clamp(r2(+s.kasa) || 0, -1e9, 1e9); /* można mieć minus */ for (const m of MISJE) this.st[m.id] = clamp(s.st?.[m.id] | 0, 0, m.steps.length); },
   init() {
-    const s = store('misje') || {}; this.cash = clamp(r2(+s.kasa) || 0, -1e9, 1e9); /* można mieć minus */ for (const m of MISJE) this.st[m.id] = clamp(s.st?.[m.id] | 0, 0, m.steps.length);
+    this.load();
     const g = this.mark = new T.Group(), M = o => new T.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }); g.add(new T.Mesh(new T.CylinderGeometry(3.4, 3.4, 5, 40, 1, true).translate(0, 2.2, 0), M(.10)), new T.Mesh(new T.TorusGeometry(3.4, .09, 8, 48).rotateX(Math.PI / 2).translate(0, .15, 0), M(.8))); g.visible = false; scene.add(g);
     // ludziki i rekwizyty powstają od razu, żeby ich shadery policzyły się za ekranem ładowania
     this.A = {}; for (const m of MISJE) for (const p of m.steps) { p.A = {}; for (const k in p.cast) p.A[k] = new Actor(p.cast[k]); for (const k in p.cars || {}) p.cars[k].u = this.car(p.cars[k].cfg, p.cars[k].police); if (p.build) { p.set = new T.Group(); p.build(p.set, this.frame(p)); p.set.visible = false; scene.add(p.set); } }
