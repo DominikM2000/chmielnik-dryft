@@ -1,6 +1,6 @@
 # Player character and walking (v48, branch `agent/sebastian/postac`)
 
-Status: done locally, waiting for owner approval to release.
+Status: released to main on 2026-12-30 (v48), account server deployed, first admin set.
 
 ## What
 - Menu tab "Postać": 14 options, random button, live preview next to the car. `cfg.pH..pD`, sent to friends as `po` (14 small integers, sanitised by `Look.vet`), saved on the account as `look`. No server change.
