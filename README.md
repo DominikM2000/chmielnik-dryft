@@ -44,6 +44,7 @@ node tests/styl.mjs            # triki w drifcie: przerzutka, bączek, piruet, n
 node tests/wyzwania.mjs        # dzienne wyzwania: zestaw z daty, postęp, nagroda, północ (też z: touch)
 node tests/pan.mjs             # WKURW PANA B.: BMW na 60 s, ranking dnia, tytuł, nagrody (też z: touch)
 node tests/start.mjs           # wejście do jazdy bez przycięcia: dźwięk silnika liczy osobny wątek (też z: touch)
+node tests/teren.mjs           # teren liczony w osobnym wątku: identyczny, bez dziur w czasie jazdy (też z: touch)
 node tests/konto.mjs           # konta: zakładanie, logowanie, dwa urządzenia (też z: touch)
 node tests/measure-join.mjs 5  # czas dołączania przez prawdziwe publiczne serwery
 ```

@@ -13,6 +13,22 @@ function canvasTex(w, h, draw, srgb = true) {
   const t = new T.CanvasTexture(c); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
+// kawałek terenu liczony rzędami: przerywa, gdy minie czas przeznaczony na tę klatkę. w = World albo jego kopia w osobnym wątku; bez trójwymiaru
+function tile(w, cx, cz, N) {
+    const C = w.C, st = C / N, M = N + 3, P = new Float32Array(M * M * 3), I = new Float32Array(M * M * 3), Nn = new Float32Array(M * M * 3), idx = new Uint16Array((M - 1) * (M - 1) * 6), W = N + 3, H = new Float32Array(W * W), o = {}, J = new Float32Array(W * W * 3), JP = new Float32Array(W * W), IP = new Float32Array(M * M); let q = 0, a = 0, b = 0;
+    const step = end => {
+    for (; a < W; a++) { if (performance.now() > end) return false; for (let i = 0, j = a; i < W; i++) { const k = j * W + i; H[k] = w.ground(cx + (i - 1) * st, cz + (j - 1) * st, o); J[k * 3] = o.lat; J[k * 3 + 1] = o.d; J[k * 3 + 2] = o.hw; JP[k] = o.pl || 0; } }
+    for (; b < M; b++) { if (performance.now() > end) return false; for (let i = 0, j = b; i < M; i++) {
+      const ii = clamp(i, 1, N + 1), jj = clamp(j, 1, N + 1), k = j * M + i, h = jj * W + ii, sk = ii !== i || jj !== j; P[k * 3] = cx + (ii - 1) * st; P[k * 3 + 1] = H[h] - (sk ? 1.4 : 0); P[k * 3 + 2] = cz + (jj - 1) * st;
+      const nx = H[h - 1] - H[h + 1], nz = H[h - W] - H[h + W], L = Math.hypot(nx, 2 * st, nz); Nn[k * 3] = nx / L; Nn[k * 3 + 1] = 2 * st / L; Nn[k * 3 + 2] = nz / L; I[k * 3] = J[h * 3]; I[k * 3 + 1] = J[h * 3 + 1]; I[k * 3 + 2] = J[h * 3 + 2]; IP[k] = JP[h];
+      if (i < M - 1 && j < M - 1) { idx[q++] = k; idx[q++] = k + M; idx[q++] = k + 1; idx[q++] = k + 1; idx[q++] = k + M; idx[q++] = k + M + 1; } } }
+    step.a = { P, Nn, I, IP, idx }; return true; };
+    return step;
+}
+// kod osobnego wątku: kopia danych mapy i te same funkcje co w grze, więc teren wychodzi identyczny
+function tileWorker() {
+  let w; onmessage = ({ data: q }) => { if (q.w) { w = Object.assign(q.w, F, { _o: {} }); return; } w.sm = new Map(q.sm.map(k => [k, 1])); const f = tile(w, q.cx, q.cz, q.N); f(Infinity); const a = f.a; postMessage({ id: q.id, a }, [a.P.buffer, a.Nn.buffer, a.I.buffer, a.IP.buffer, a.idx.buffer]); };
+}
 // Mapa: prawdziwy Chmielnik (woj. podkarpackie). Drogi i budynki: (c) OpenStreetMap contributors (ODbL)
 const World = {
   circ: new Map(), blds: new Map(), lamps: [], chunks: new Map(), trees: new Map(), C: 48, TT: 96, HW: [3.35, 2.7, 2.05, 1.45], HW2: [4.3, 3.3, 2.6, 1.75], // połowa szerokości: z mapy / poszerzona w grze
@@ -128,17 +144,18 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.62,.30)*lm*uLamp*smooths
     const f = this.farMat = new T.MeshStandardMaterial({ map: tex.snowD, normalMap: tex.snowN, roughness: 1 }); f.defines.FARM = 1; f.userData.u = mat.userData.u; f.onBeforeCompile = mat.onBeforeCompile; return mat;
   },
   grid: [10, TOUCH ? 24 : 32, 80], chunk(cx, cz, N) { const j = this.chunkJob(cx, cz, N); j(Infinity); return j.m; },
-  // kawałek terenu liczony rzędami: przerywa, gdy minie czas przeznaczony na tę klatkę
-  chunkJob(cx, cz, N) {
-    const C = this.C, st = C / N, M = N + 3, P = new Float32Array(M * M * 3), I = new Float32Array(M * M * 3), Nn = new Float32Array(M * M * 3), idx = new Uint16Array((M - 1) * (M - 1) * 6), W = N + 3, H = new Float32Array(W * W), o = {}, J = new Float32Array(W * W * 3), JP = new Float32Array(W * W), IP = new Float32Array(M * M); let q = 0, a = 0, b = 0;
-    const step = end => {
-    for (; a < W; a++) { if (performance.now() > end) return false; for (let i = 0, j = a; i < W; i++) { const k = j * W + i; H[k] = this.ground(cx + (i - 1) * st, cz + (j - 1) * st, o); J[k * 3] = o.lat; J[k * 3 + 1] = o.d; J[k * 3 + 2] = o.hw; JP[k] = o.pl || 0; } }
-    for (; b < M; b++) { if (performance.now() > end) return false; for (let i = 0, j = b; i < M; i++) {
-      const ii = clamp(i, 1, N + 1), jj = clamp(j, 1, N + 1), k = j * M + i, h = jj * W + ii, sk = ii !== i || jj !== j; P[k * 3] = cx + (ii - 1) * st; P[k * 3 + 1] = H[h] - (sk ? 1.4 : 0); P[k * 3 + 2] = cz + (jj - 1) * st;
-      const nx = H[h - 1] - H[h + 1], nz = H[h - W] - H[h + W], L = Math.hypot(nx, 2 * st, nz); Nn[k * 3] = nx / L; Nn[k * 3 + 1] = 2 * st / L; Nn[k * 3 + 2] = nz / L; I[k * 3] = J[h * 3]; I[k * 3 + 1] = J[h * 3 + 1]; I[k * 3 + 2] = J[h * 3 + 2]; IP[k] = JP[h];
-      if (i < M - 1 && j < M - 1) { idx[q++] = k; idx[q++] = k + M; idx[q++] = k + 1; idx[q++] = k + 1; idx[q++] = k + M; idx[q++] = k + M + 1; } } }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(Nn, 3)); g.setAttribute('aInfo', new T.BufferAttribute(I, 3)); g.setAttribute('aP', new T.BufferAttribute(IP, 1)); const uv = new Float32Array(M * M * 2); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(idx, 1)); const m = new T.Mesh(g, this.groundMat); m.receiveShadow = true; step.m = m; return true; };
-    return step;
+  mesh(a, N) { const M = N + 3, g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(a.P, 3)); g.setAttribute('normal', new T.BufferAttribute(a.Nn, 3)); g.setAttribute('aInfo', new T.BufferAttribute(a.I, 3)); g.setAttribute('aP', new T.BufferAttribute(a.IP, 1)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(M * M * 2), 2)); g.setIndex(new T.BufferAttribute(a.idx, 1)); const m = new T.Mesh(g, this.groundMat); m.receiveShadow = true; return m; },
+  chunkJob(cx, cz, N) { const f = tile(this, cx, cz, N), step = end => { if (!f(end)) return false; step.m = this.mesh(f.a, N); return true; }; return step; },
+  // teren w czasie jazdy liczy osobny wątek; krok jest gotowy, gdy przyjdzie odpowiedź. Bez wątku: po kawałku w klatkach, jak dawniej
+  hire() {
+    try {
+      const F = ['dem', 'smAt', 'polyD', 'info', 'ground'].map(k => String(this[k])).join(','), src = `const clamp=${clamp},lerp=${lerp},sstep=${sstep},hash2=${hash2};${vnoise};const F={${F}};${tile};(${tileWorker})()`, w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))), d = {}; for (const k of ['C', 'half', 'st', 'GN', 'E', 'X', 'Y', 'Z', 'W', 'R', 'gc', 'gn', 'cell', 'pcell']) d[k] = this[k]; d.roads = this.roads.map(r => ({ c: r.c })); d.parks = this.parks.map(p => p.map(q => [q[0], q[1]])); w.postMessage({ w: d });
+      this.wq = new Map(); w.onmessage = ({ data }) => { const s = this.wq.get(data.id); this.wq.delete(data.id); if (s) s.a = data.a; }; w.onerror = () => { this.wk = null; this.job = null; this.wq.clear(); }; this.wk = w;
+    } catch { this.wk = null; }
+  },
+  farJob(cx, cz, N) {
+    const id = this.wn = (this.wn || 0) + 1, sm = [], g = v => (v + this.half) * 2, x0 = g(cx) - 12, x1 = g(cx + this.C) + 12, z0 = g(cz) - 12, z1 = g(cz + this.C) + 12; for (const k of this.sm.keys()) { const i = k % 32768, j = k / 32768 | 0; if (i > x0 && i < x1 && j > z0 && j < z1) sm.push(k); }
+    const step = () => { if (!step.a) return false; step.m = this.mesh(step.a, N); return true; }; this.wq.clear(); this.wq.set(id, step); this.wk.postMessage({ id, cx, cz, N, sm }); return step;
   },
   // doładowywanie terenu i lasu wokół kamery; budget = ile kawałków na klatkę
   stream(x, z, budget = 1) {
@@ -146,7 +163,7 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.62,.30)*lm*uLamp*smooths
     for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { const mx = (i + .5) * C, mz = (j + .5) * C, d = Math.hypot(mx - x, mz - z); if (d > R || Math.abs(mx) > this.half - 40 || Math.abs(mz) > this.half - 40) continue; const k = i + ',' + j, h = this.chunks.get(k); let road = h ? h.road : this.roadK.get(k); if (road === undefined) { const o = {}; road = false; for (let a = 0; a <= 6 && !road; a++) for (let b = 0; b <= 6; b++) if (this.info((i + a / 6) * C, (j + b / 6) * C, o).d < 7) { road = true; break; } this.roadK.set(k, road); } const lod = road ? (d < L2 ? 2 : d < L1 ? 1 : 0) : (d < L2 ? 1 : 0); if (!h || h.lod < lod) todo.push([d + (h ? 60 : 0), i, j, k, lod, road]); }
     todo.sort((a, b) => a[0] - b[0]); { const ms = todo.find(q => !this.chunks.has(q[3])), u = this.groundMat.userData.u.uFar, w = Math.min(R, ms ? ms[0] : R) - 45; u.value = Math.max(w, 40); if (budget < 4 && ms && ms[0] < 130) budget = 4; if (budget >= 4) this.job = null; const end = budget >= 4 ? Infinity : performance.now() + (ms && ms[0] < 210 ? 5 : 2.2);
       if (this.job && !todo.some(q => q[3] === this.job.k && q[4] === this.job.lod)) this.job = null;
-      for (let n = 0; n < Math.max(budget, 3); n++) { let w = this.job; if (!w) { const q = todo.find(q => !q.ok); if (!q || n >= budget && budget >= 4) break; const [, i, j, k, lod, road] = q; w = this.job = { q, i, j, k, lod, road, f: this.chunkJob(i * C, j * C, this.grid[lod]) }; } if (!w.f(end)) break; const q = todo.find(q => q[3] === w.k); if (q) q.ok = 1; const h = this.chunks.get(w.k), m = w.f.m; this.group.add(m); if (h) { this.group.remove(h.m); h.m.geometry.dispose(); } this.chunks.set(w.k, { m, N: this.grid[w.lod], lod: w.lod, road: w.road, x: (w.i + .5) * C, z: (w.j + .5) * C }); this.job = null; if (performance.now() > end) break; } }
+      for (let n = 0; n < Math.max(budget, 3); n++) { let w = this.job; if (!w) { const q = todo.find(q => !q.ok); if (!q || n >= budget && budget >= 4) break; const [, i, j, k, lod, road] = q; w = this.job = { q, i, j, k, lod, road, f: this[this.wk && budget < 4 ? 'farJob' : 'chunkJob'](i * C, j * C, this.grid[lod]) }; } if (!w.f(end)) break; const q = todo.find(q => q[3] === w.k); if (q) q.ok = 1; const h = this.chunks.get(w.k), m = w.f.m; this.group.add(m); if (h) { this.group.remove(h.m); h.m.geometry.dispose(); } this.chunks.set(w.k, { m, N: this.grid[w.lod], lod: w.lod, road: w.road, x: (w.i + .5) * C, z: (w.j + .5) * C }); this.job = null; if (performance.now() > end) break; } }
     for (const [k, h] of this.chunks) if (Math.hypot(h.x - x, h.z - z) > R + (this.eco > 3 ? 40 : 90)) { this.group.remove(h.m); h.m.geometry.dispose(); this.chunks.delete(k); }
     const TT = this.TT, tr = Math.ceil(this.treeR / TT), ti = Math.floor(x / TT), tj = Math.floor(z / TT); let made = 0;
     for (let j = tj - tr; j <= tj + tr; j++) for (let i = ti - tr; i <= ti + tr; i++) { const k = i + ',' + j, d = Math.hypot((i + .5) * TT - x, (j + .5) * TT - z); let t = this.trees.get(k); if (!t) { if (d < this.treeR && made < budget) { made++; t = this.treeTile(i, j, k); this.trees.set(k, t); } else { if (d < this.treeR) todo.push(0); continue; } } const near = d < 120; if (!t.side && d < 190 && !made && budget < 4 || !t.side && d < 190 && budget >= 4) { made++; this.sidePart(k, t, budget < 4 ? 7 : 1e9); } for (const m of t.near) m.visible = near; if (t.lump && near) { const q = Math.max(0, d - TT * .71) / 700; let n = t.lumpS.length; if (q > 0) { let a = 0; while (a < n) { const h = a + n >> 1; if (t.lumpS[h] > q) a = h + 1; else n = h; } } t.lump.count = n; } for (const m of t.far) m.castShadow = d < 240; }
@@ -155,6 +172,10 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.62,.30)*lm*uLamp*smooths
   },
   // zasięg rysowania przy oszczędzaniu (Touch.save60): na stopniu 4 bliżej, na 5 jeszcze bliżej
   range(e) { const b = this.base ||= [this.houseR, this.farR, this.viewR, this.treeR, TOUCH && !cfg.q ? 340 : 660], k = e > 4 ? .58 : e > 3 ? .76 : 1; this.eco = e; [this.houseR, this.farR, this.viewR, this.treeR, this.tileR] = b.map(v => v * k); this.near0 = null; },
+  // świat stoi w miejscu: położenie rzeczy ukrytych (a jest ich kilka tysięcy) liczymy raz, a nie w każdej klatce. Raz trzeba, bo część z nich rzuca cienie
+  still() {
+    const all = o => { o.userData.mw = 1; o.children.forEach(all); }, up = o => { if (!o.visible) { if (!o.userData.mw) { T.Object3D.prototype.updateMatrixWorld.call(o, true); all(o); } return; } if (o.matrixAutoUpdate) o.updateMatrix(); o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); o.matrixWorldNeedsUpdate = false; for (const c of o.children) up(c); }; this.group.updateMatrixWorld = () => up(this.group); /* scena wymusza (force) liczenie wszystkiego co klatkę, a świat się nie rusza */
+  },
   // włączanie tylko tego, co jest blisko gracza
   nearby(x, z) {
     this.near0 = [x, z]; this.wait = []; const vis = (t, r) => { const d = Math.hypot(t.x - x, t.z - z); if (d >= r) t.g.visible = false; else if (!t.g.visible) this.wait.push([d, t.g]); }; for (const t of this.btiles) vis(t, t.h ? this.houseR : this.tileR || (TOUCH && !cfg.q ? 340 : 660)); for (const t of this.fars) vis(t, this.farR); this.wait.sort((a, b) => b[0] - a[0]); this.smokeNear = this.smoke.filter(s => Math.abs(s[0] - x) < 230 && Math.abs(s[2] - z) < 230);
