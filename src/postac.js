@@ -112,7 +112,7 @@ const Foot = {
     UI.toast(TOUCH ? 'Lewy kciuk: chodzenie. Do końca: bieg. Przycisk „Wsiądź” przy aucie.' : `${keyName(keys.gas)} ${keyName(keys.left)} ${keyName(keys.brake)} ${keyName(keys.right)}: chodzenie, Shift: bieg, ${keyName(keys.horn)}: machanie, ${keyName(keys.door)} przy aucie: wsiadasz.`, 7000);
   },
   near() { const q = this.box(me, this.x, this.z); return Math.hypot(q[0], q[1]) < 1.5; },
-  board() { if (this.down > 0) return; if (!this.near()) { UI.toast('Podejdź do swojego auta, żeby wsiąść.', 2500); return; } this.off(); },
+  board() { if (this.down > 0) return; if (Gar.none) { UI.toast('To jeszcze nie Twoje auto. Podejdź i kup.', 2500); return; } if (!this.near()) { UI.toast('Podejdź do swojego auta, żeby wsiąść.', 2500); return; } this.off(); },
   // z powrotem za kółkiem, także przy lawecie, powrocie na drogę i scence
   off() { if (!this.on) return; this.on = false; this.v = 0; this.a.hide(); this.a.v = 0; camMode = this.cm; mouse.yaw = mouse.pitch = 0; cs.p.y = 0; cs.y = me.yaw; acts = {}; Touch.free?.(); Touch.end?.(); if (Snd.ac) Snd.thud(.5); if (this.eng && me.dead && !Fuel.dry && me.start()) Snd.ac && Snd.starter(); this.body(); },
   body() { document.body.classList.toggle('foot', this.on); },
@@ -125,7 +125,7 @@ const Foot = {
   },
   // co klatkę, po policzeniu aut
   tick(dt) {
-    const A = this.a, d = $('tb-door'); if (!A) return; if (this.on && Math.hypot(me.x - this.car[0], me.z - this.car[1]) > 7) this.off(); if (!this.on) { if (!this.pre()) A.hide(); if (this.pre()) this.show(dt); return; } this.car = [me.x, me.z]; if (this.pre()) { this.at0 ||= [this.x, this.z, this.yaw]; this.show(dt); return; }
+    const A = this.a, d = $('tb-door'); if (!A) return; if (this.on && !Gar.none && Math.hypot(me.x - this.car[0], me.z - this.car[1]) > 7) this.off(); if (!this.on) { if (!this.pre()) A.hide(); if (this.pre()) this.show(dt); return; } this.car = [me.x, me.z]; if (this.pre()) { this.at0 ||= [this.x, this.z, this.yaw]; this.show(dt); return; }
     let mx = 0, my = 0; if (playing && !UI.typing) { my = (acts.gas || down.ArrowUp ? 1 : 0) - (acts.brake || down.ArrowDown ? 1 : 0); mx = (acts.right || down.ArrowRight ? 1 : 0) - (acts.left || down.ArrowLeft ? 1 : 0); }
     let run = this.shift && playing; if (TOUCH && playing && (Touch.sx || Touch.sy)) { mx = Touch.sx; my = -Touch.sy; run = Math.hypot(mx, my) > .92; } const g = playing && [...(navigator.getGamepads?.() || [])].find(q => q && q.connected); if (g) { const ax = g.axes[0] || 0, ay = g.axes[1] || 0; if (Math.hypot(ax, ay) > .18) { mx = ax; my = -ay; run = (g.buttons[7]?.value || 0) > .3 || (g.buttons[0]?.value || 0) > .5; } const rx = g.axes[2] || 0; if (Math.abs(rx) > .15) { mouse.yaw = -rx * 2.6 * dt; mouse.idle = 0; } }
     // kierunek względem kamery; kamera sama wolno wraca za plecy
@@ -160,8 +160,8 @@ const Foot = {
   },
   // ---------- zakładka w menu
   menu(p) {
-    p.replaceChildren(); { const d = document.createElement('div'); d.className = 'opt'; for (const [v, t] of [['', 'Wygląd'], ['szafa', 'Szafa'], ['poziom', 'Poziom'], ['garaz', 'Części']]) { const q = document.createElement('button'); q.type = 'button'; q.textContent = t; q.setAttribute('aria-pressed', (this.sz || '') === v); q.onclick = () => { this.sz = v; this.face = 0; this.menu(p); p.scrollTop = 0; }; d.append(q); } p.append(d); }
-    if (this.sz === 'poziom') { Lvl.menu(p); return; } if (this.sz === 'garaz') { Lvl.shop(p); return; }
+    p.replaceChildren(); { const d = document.createElement('div'); d.className = 'opt'; for (const [v, t] of [['', 'Wygląd'], ['szafa', 'Szafa'], ['poziom', 'Poziom']]) { const q = document.createElement('button'); q.type = 'button'; q.textContent = t; q.setAttribute('aria-pressed', (this.sz || '') === v); q.onclick = () => { this.sz = v; this.face = 0; this.menu(p); p.scrollTop = 0; }; d.append(q); } p.append(d); }
+    if (this.sz === 'poziom') { Lvl.menu(p); return; }
     if (this.sz) Szafa.menu(p); else { const b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.textContent = 'Losuj postać'; b.onclick = () => { Look.dice(); this.done(); const y = p.scrollTop; this.menu(p); p.scrollTop = y; }; p.append(b); }
     for (const k of Look.K) { if (k in Szafa.START !== !!this.sz) continue; const [t, l, c] = Look.O[k]; UI.opt(p, t, k, l.map((v, i) => Array.isArray(v) ? [i, v[0], v[1]] : [i, v]).filter(q => Szafa.has(k, q[0])), c || '', () => { this.face = Look.HEAD.includes(k) ? 1 : 0; this.done(); if (this.sz) Szafa.draw(); }); }
   },

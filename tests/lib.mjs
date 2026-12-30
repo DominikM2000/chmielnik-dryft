@@ -38,7 +38,7 @@ function findBrowser() {
 
 // Each client is a separate browser process: a background tab stops rendering, so two tabs cannot test multiplayer.
 // init = script run before the page's own code; touch = emulate a phone.
-export async function client(url, { init = '', touch = false } = {}) {
+export async function client(url, { init = '', touch = false, fresh = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chmielnik-')), errors = [], wait = new Map();
   const proc = spawn(findBrowser(), ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + dir, '--no-first-run', '--mute-audio', '--window-size=640,360', 'about:blank'], { stdio: 'ignore' });
   const close = async () => {
@@ -60,6 +60,8 @@ export async function client(url, { init = '', touch = false } = {}) {
     };
     await cmd('Runtime.enable'); await cmd('Page.enable');
     if (touch) { await cmd('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 2, mobile: true }); await cmd('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); }
+    // the game normally starts on foot without a car (tests/garaz.mjs); other tests play as someone who already drove an E46
+    if (!fresh) await cmd('Page.addScriptToEvaluateOnNewDocument', { source: "if(!localStorage.getItem('gruz.cfg'))localStorage.setItem('gruz.cfg',JSON.stringify({car:'e46',eng:'s54'}))" });
     if (init) await cmd('Page.addScriptToEvaluateOnNewDocument', { source: init });
     await cmd('Page.navigate', { url });
     for (let i = 0; ; i++) { if (await run('return !!window.READY')) break; if (errors.length || i > 200) throw Error('Game did not reach READY: ' + errors.join('\n')); await sleep(250); }

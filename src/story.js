@@ -50,7 +50,7 @@ const Story = {
   // licznik dolicza kwotę na oczach gracza, a pod spodem wyskakuje, ile wpadło albo ubyło (mandat, waha)
   gain(n) { n = r2(n); this.cash = clamp(r2(this.cash + n), -1e9, 1e9); this.save(); Rich.mine(this.cash); const e = this.kh.lastChild; e.textContent = (n < 0 ? '−' : '+') + zl(Math.abs(n)); e.classList.toggle('minus', n < 0); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
   // stawki: tyle punktów driftu za 1 zł, najwięcej zł za jeden drift (żeby bączki na parkingu nie robiły milionera), zł za zgubienie policji
-  PTS: 100, MAXD: 500, ESC: 500, drift(q) { Lvl.drift(q); this.earn(Math.floor(Math.min(this.MAXD, Math.floor(q / this.PTS)) * (1 + Lvl.um(0)))); },
+  PTS: 100, MAXD: 500, ESC: 500, drift(q) { Lvl.drift(q); this.earn(Math.floor(Math.min(this.MAXD, Math.floor(q / this.PTS)) * (1 + Lvl.um(0) + Gar.sp('drift')))); },
   earn(n) { if (n > 0) this.gain(n); },
   pay(n, t) { this.gain(n); UI.toast(`${t} +${n.toLocaleString('pl')} zł`, 6000); },
   // układ scenki: środek i kierunek z misje.js; [w przód, w prawo] → świat
@@ -96,6 +96,6 @@ const Story = {
   light() { const l = Lt.cab, b = this.cut.b; if (!b.cam) return; const a = Array.isArray(b.look[0]) ? lerp3(b.look, sstep(0, 1, clamp(this.cut.t / this.cut.d, 0, 1))) : b.look, q = this.cut.F(a[0], a[2]), y0 = this.floor(this.cut), p = V3(q[0], y0 + a[1] + .7, q[1]), d = cam.position.distanceTo(p); p.lerp(cam.position, Math.min(.9, 1.7 / d)); l.position.copy(p); l.distance = 7; l.color.setHex(0xffe4d0); l.intensity = TIMES[cfg.time].lamp ? 5 : this.cut.p.lum || 0; },
   end() {
     const c = this.cut; if (!c) return; this.cut = null; Lt.cab.distance = c.ld; Lt.cab.color.setHex(0xffa468); for (const k in c.p.A) c.p.A[k].hide(); for (const u of this.cars) { u.m.root.visible = false; u.ph = 0; u.lit = 0; } this.cars = []; if (c.p.set) c.p.set.visible = false; document.body.classList.remove('cut'); this.box.hidden = true; this.box.classList.remove('dark'); camMode = c.cam; Cine.p = null; cs.p.y = 0; acts = {}; if (c.p.done) { c.p.done(); return; }
-    const { m, i } = c.q; this.st[m.id] = i + 1; this.gt = 9; Gps.path = null; if (m.steps[i + 1]) { this.save(); UI.toast('Nowy cel: ' + m.steps[i + 1].goal + '. Jedź fioletową linią.', 6000); } else { this.pay(m.pay, 'Misja „' + m.name + '” zaliczona!'); if (Snd.ac) Snd.gong(); }
+    const { m, i } = c.q; this.st[m.id] = i + 1; this.gt = 9; Gps.path = null; if (m.steps[i + 1]) { this.save(); UI.toast('Nowy cel: ' + m.steps[i + 1].goal + '. Jedź fioletową linią.', 6000); } else { Gar.gain(Lvl.XP.misja); this.pay(m.pay, 'Misja „' + m.name + '” zaliczona!'); if (Snd.ac) Snd.gong(); }
   }
 };

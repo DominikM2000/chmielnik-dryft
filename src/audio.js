@@ -1,5 +1,5 @@
 // DŹWIĘK: każdy silnik liczony z kolejności zapłonów → impulsy wydechu → rezonanse rury i tłumika → pętle na różnych obrotach
-const FIRE = { 6: [0, 120, 240, 360, 480, 600], 8: [0, 90, 180, 270, 360, 450, 540, 630], 10: [0, 72, 144, 216, 288, 360, 432, 504, 576, 648] };
+const FIRE = { 4: [0, 180, 360, 540], 6: [0, 120, 240, 360, 480, 600], 8: [0, 90, 180, 270, 360, 450, 540, 630], 10: [0, 72, 144, 216, 288, 360, 432, 504, 576, 648] };
 const BANK8 = [0, 1, 1, 0, 1, 0, 0, 1]; // V8 z krzyżowym wałem: nierówne wydechy na bank = bulgot
 const Snd = {
   loops: {},
@@ -35,7 +35,7 @@ const Snd = {
     const mix = new Float32Array(L); for (let i = 0; i < L; i++) mix[i] = y[i] * .42; for (const [f, g, Q] of S.f) { const w = 6.2832 * f / sr, al = Math.sin(w) / (2 * Q), c = Math.cos(w), a0 = 1 + al; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let ps = 0; ps < 2; ps++) for (let i = 0; i < L; i++) { const v = (al * y[i] - al * x2 + 2 * c * y1 - (1 - al) * y2) / a0; x2 = x1; x1 = y[i]; y2 = y1; y1 = v; if (ps) mix[i] += v * g * 1.6; } }
     let rms = 0; for (let i = 0; i < L; i++) rms += mix[i] * mix[i]; rms = Math.sqrt(rms / L) || 1; const dr = S.drive * (load ? 1 : .55) / rms * .55; let hx = 0, hy = 0; const b = this.ac.createBuffer(1, L, sr), o = b.getChannelData(0); for (let ps = 0; ps < 2; ps++) for (let i = 0; i < L; i++) { const v = Math.tanh(mix[i] * dr + .12) - .12; hy = .9955 * (hy + v - hx); hx = v; o[i] = hy; } let pk = 0; for (let i = 0; i < L; i++) pk = Math.max(pk, Math.abs(o[i])); for (let i = 0; i < L; i++) o[i] *= .8 / pk; return b;
   },
-  bank(id) { if (this.loops[id]) return this.loops[id]; const e = ENGINES[id], p = [e.idle]; while (p[p.length - 1] * 1.42 < e.red) p.push(p[p.length - 1] * 1.42); p.push(e.red); return this.loops[id] = p.map(r => ({ r, on: this.synth(id, r, 1), off: this.synth(id, r, 0) })); },
+  bank(id) { id = ENGINES[id].like || id; if (this.loops[id]) return this.loops[id]; const e = ENGINES[id], p = [e.idle]; while (p[p.length - 1] * 1.42 < e.red) p.push(p[p.length - 1] * 1.42); p.push(e.red); return this.loops[id] = p.map(r => ({ r, on: this.synth(id, r, 1), off: this.synth(id, r, 0) })); },
   src(buf, loop = true) { const s = this.ac.createBufferSource(); s.buffer = buf; s.loop = loop; return s; },
   voice(id, remote) {
     const a = this.ac, B = this.bank(id), v = { id, remote, n: [], e: ENGINES[id], lt: 0 }, bus = v.bus = a.createGain(), lp = v.lp = a.createBiquadFilter(), bass = v.bass = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 9000; bass.type = 'lowshelf'; bass.frequency.value = 160; bass.gain.value = 0; bus.connect(lp).connect(bass);
