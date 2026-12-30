@@ -7,3 +7,5 @@ ORIGINS = "https://dominikm2000.github.io"
 binding = "DB"
 database_name = "chmielnik-konta"
 database_id = "b51bd4d5-a53c-4091-9580-a9a8bb35a9b5"
+[observability]
+enabled = true
