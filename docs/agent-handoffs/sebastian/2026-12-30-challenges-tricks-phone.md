@@ -20,4 +20,4 @@ Sebastian's phone reported "too many pixels" on v50 and the owner found the v50 
 Phones show level-up, fuel and garage messages only in the toast (`UI.note`), not also in the log.
 
 ## Device reports (requested by Sebastian on 2026-12-30)
-`src/logi.js` sends a technical report every minute to the account server, op `log`, table `logi`. Needs the new table from `server/schema.sql` and a deploy of `server/worker.js`; until then the game works and reports are refused silently. No nickname, e-mail, IP, room or position. Players can switch it off in the menu. Dominik should know about it.
+`src/logi.js` sends a technical report every minute to the account server, op `log`, table `logi`. Needs the new table from `server/schema.sql` and a deploy of `server/worker.js`; until then the game works and reports are refused silently. On Sebastian's request it holds the nickname and, for signed-in players, the account e-mail (added by the server from the session). No password, token, IP, room code, chat or voice. Players see a notice on the first start and can switch it off in the menu. Dominik should know about it.
