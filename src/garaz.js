@@ -84,7 +84,7 @@ const Gar = {
   // ---------- początek gry: bez auta, pieszo, z kasą na pierwszego gruza
   at3(i) { const [x, z, w] = this.LOT, k = (i - 1) * 3.2; return [x + Math.sin(w) * k, z + Math.cos(w) * k, w + Math.PI]; },
   begin() {
-    if (!this.none) return; if (Story.cash < this.CASH) Story.gain(this.CASH - Story.cash); this.stock();
+    if (!this.none) return; if (Story.cash < this.CASH) { Chal.busy = true; Story.gain(this.CASH - Story.cash); Chal.busy = false; } /* kasa na start to nie zarobek */ this.stock();
     me.place(...this.at3(0)); me.dead = true; me.we = 0; Foot.car = [me.x, me.z]; if (!Foot.on) { const [x, z, w] = this.START; Object.assign(Foot, { on: true, x, z, yaw: w, cy: w, v: 0, down: 0, vx: 0, vz: 0, hi: 0, cd: 0, cm: 1, eng: true }); camMode = 1; mouse.yaw = mouse.pitch = 0; Foot.a.pose('stand', true); Foot.body(); }
     Guide.start(); UI.toast(`Masz ${zl(Story.cash)} i zero aut. Idź do wulkanizacji i kup pierwszego gruza. ` + (TOUCH ? 'Lewy kciuk: chodzenie, do końca: bieg.' : `${keyName(keys.gas)} ${keyName(keys.left)} ${keyName(keys.brake)} ${keyName(keys.right)}: chodzenie, Shift: bieg.`), 12000);
   },

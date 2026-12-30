@@ -5,7 +5,7 @@ const run = c => A.run(c), ok = (c, t) => { console.log((c ? 'PASS ' : 'FAIL ') 
 const step = async (n, t) => { for (let i = 0; i < 25; i++) { if (await run(`return Guide.i===${n - 1}&&!Guide.box.hidden&&Guide.box.textContent.includes('krok ${n} z 7')`)) break; await sleep(200); } const x = await run('return Guide.box.textContent'); ok(x.includes(`krok ${n} z 7`) && t.test(x), `step ${n}: ${x.slice(0, 190)}`); };
 const route = async (e, t) => { await sleep(1100); ok(await run(`const p=Gps.path,q=${e};return !!p&&Math.hypot(p.at(-1)[0]-q[0],p.at(-1)[1]-q[1])<40`), t); };
 try {
-  await run('Lvl.WAIT=Gar.WAIT=0;Cop.start=()=>{};UI.play()'); await step(1, /wulkanizacji/); await run('Gar.buyCar("a3")'); await step(2, /Wsiądź/); await run('[Foot.x,Foot.z]=Foot.spot();Foot.toggle()'); await step(3, /ręczny.*100 punktów/);
+  await run('Lvl.WAIT=Gar.WAIT=0;Chal.pick=()=>[];Cop.start=()=>{};UI.play()'); await step(1, /wulkanizacji/); await run('Gar.buyCar("a3")'); await step(2, /Wsiądź/); await run('[Foot.x,Foot.z]=Foot.spot();Foot.toggle()'); await step(3, /ręczny.*100 punktów/);
   await run('score.cur=60;bankDrift()'); await sleep(900); ok(await run('return Guide.i===2'), '60 points are not enough'); await run('score.cur=150;bankDrift()'); await step(4, /gratis.*1000 zł/); await route('Fuel.spots[0]', 'route to the petrol station');
   await run('Fuel.used=1;Story.gain(1000)'); await step(5, /1500 zł, a masz 1001.*Pod klubem.*5000 zł/); await route('Story.next[0].p.at', 'too poor for the upgrade: route to the mission');
   await run('Story.gain(4000)'); await sleep(900); ok(await run('return /BUŁEK GARAGE.*Płyn do hamulców/.test(Guide.box.textContent)'), 'enough money: sends to the garage'); await route('Gar.SPOT', 'route to the garage');

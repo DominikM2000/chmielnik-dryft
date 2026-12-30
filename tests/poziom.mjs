@@ -3,7 +3,7 @@ import { client, serve, sleep } from './lib.mjs';
 const touch = process.argv.includes('touch'), site = await serve(), A = await client(site.url, { touch }); let bad = 0; const lim = setTimeout(() => { console.log('FAIL time limit'); process.exit(1); }, 90000);
 const run = c => A.run(c), ok = (c, t) => { console.log((c ? 'PASS ' : 'FAIL ') + t); if (!c) bad++; };
 try {
-  await run('Lvl.WAIT=0;UI.play();ghost=0;Cop.start=()=>{};Fuel.f=60;Story.tick=()=>{};me.vx=me.vz=0'); await sleep(300);
+  await run('Lvl.WAIT=0;UI.play();Chal.pick=()=>[];ghost=0;Cop.start=()=>{};Fuel.f=60;Story.tick=()=>{};me.vx=me.vz=0'); await sleep(300);
   ok(await run('return Lvl.lvl===1&&Lvl.need(2)===400&&Lvl.need(20)===33250&&me.mod.tq===1&&me.mod.dmg===1'), 'new player: level 1, stock car');
   ok(await run('Story.drift(5000);const a=Lvl.x;Story.drift(9e6);const b=Lvl.x;Cop.gone({car:me,own:{}},{});return a===50&&b===150&&Lvl.x===300').catch(e => { console.log(String(e).slice(0, 200)); return false; }), 'XP: 50 for a drift of 5000, 100 at most for one drift, 150 for escaping the police');
   ok(await run('const x=Lvl.x;Paka.job={k:"szklo",x:0,z:0,yaw:0,f:0,r:0,n:"t"};Paka.paid();const a=Lvl.x-x;Paka.job={k:"szklo",x:0,z:0,yaw:0,f:0,r:0,n:"t",tp:1};Paka.paid();return a===200&&Lvl.x-x===200'), 'package: 200 XP, none after an admin teleport');

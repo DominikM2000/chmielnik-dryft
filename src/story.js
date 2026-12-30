@@ -48,7 +48,7 @@ const Story = {
   },
   save() { store('misje', { kasa: this.cash, st: this.st }); }, show() { this.kh.firstChild.textContent = zl(this.sh === this.cash ? this.sh : Math.round(this.sh)); this.kh.classList.toggle('minus', this.cash < 0); },
   // licznik dolicza kwotę na oczach gracza, a pod spodem wyskakuje, ile wpadło albo ubyło (mandat, waha)
-  gain(n) { n = r2(n); this.cash = clamp(r2(this.cash + n), -1e9, 1e9); this.save(); Rich.mine(this.cash); const e = this.kh.lastChild; e.textContent = (n < 0 ? '−' : '+') + zl(Math.abs(n)); e.classList.toggle('minus', n < 0); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
+  gain(n) { n = r2(n); this.cash = clamp(r2(this.cash + n), -1e9, 1e9); this.save(); Rich.mine(this.cash); if (n > 0) Chal.hit('kased', n); const e = this.kh.lastChild; e.textContent = (n < 0 ? '−' : '+') + zl(Math.abs(n)); e.classList.toggle('minus', n < 0); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
   // stawki: tyle punktów driftu za 1 zł, najwięcej zł za jeden drift (żeby bączki na parkingu nie robiły milionera), zł za zgubienie policji
   PTS: 100, MAXD: 500, ESC: 500, drift(q) { Lvl.drift(q); this.earn(Math.floor(Math.min(this.MAXD, Math.floor(q / this.PTS)) * (1 + Lvl.um(0) + Gar.sp('drift')))); },
   earn(n) { if (n > 0) this.gain(n); },

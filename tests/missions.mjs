@@ -4,7 +4,7 @@ const touch = process.argv.includes('touch'), site = await serve(), A = await cl
 const ok = (c, t) => { console.log((c ? 'PASS ' : 'FAIL ') + t); if (!c) bad++; }, until = async (code, ms = 8000) => { for (const e = Date.now() + ms; Date.now() < e; await sleep(100)) if (await A.run('return !!(' + code + ')')) return true; return false; };
 const key = async code => { for (const type of ['keyDown', 'keyUp']) await A.cmd('Input.dispatchKeyEvent', { type, code, key: code }); };
 try {
-  await A.run('UI.play();camMode=0'); ok(await A.run('return Story.cash===0&&!Story.now&&Story.next.length===MISJE.length'), 'new player: no money, no active mission');
+  await A.run('UI.play();camMode=0;Chal.pick=()=>[]'); ok(await A.run('return Story.cash===0&&!Story.now&&Story.next.length===MISJE.length'), 'new player: no money, no active mission');
   // the cutscene clock runs 6x faster and every beat records unknown programs, NaN cameras and hidden actors
   await A.run('window.LOG=[];Story.play=(o=>function(d){for(let i=0;i<6&&this.cut;i++)o.call(this,d)})(Story.play);Story.step=(o=>function(){o.call(this);if(this.cut)LOG.push(this.cut.b.say||"")})(Story.step);window.P0=R.info.programs.length');
   await A.run('const p=MISJE[0].steps[0].at;me.place(p[0]+20,p[1],0);me.vx=0'); await sleep(1200); ok(!await A.run('return !!Story.cut'), 'parking 20 m away does not start it');
@@ -20,6 +20,7 @@ try {
   const late = await A.run('return R.info.programs.slice(P0).filter(p=>!/^depth/.test(p.name)&&!/Depth/.test(p.name)).map(p=>p.name)'); console.log('INFO new shader programs since start of play:', JSON.stringify(late), 'during first scene', prog - await A.run('return P0'));
   await A.cmd('Page.reload'); await sleep(500); let r = false; for (let i = 0; i < 120 && !r; i++) { await sleep(250); try { r = await A.run('return !!window.READY'); } catch { } } ok(r && await A.run('return Story.cash===5400&&Story.kh.firstChild.textContent.replace(/\\s/g,"")==="5400zł"&&Story.st.klub===2'), 'money and progress survive a reload');
   // earnings: 100 points = 1 zl, at most 500 zl per drift, 500 zl per escape, nothing for a lost drift; fines take money, below zero if needed
+  await A.run('Chal.pick=()=>[]');
   const gain = code => A.run(`const c=Story.cash;${code};return Story.cash-c`);
   ok(await gain('score.cur=2250;bankDrift()') === 22 && await gain('score.cur=99;bankDrift()') === 0 && await gain('score.cur=9e5;bankDrift()') === 500, 'drift pays 1 zl per 100 points, capped at 500');
   ok(await gain('score.cur=5000;score.hold=1.4;breakDrift()') === 0, 'lost drift pays nothing');
