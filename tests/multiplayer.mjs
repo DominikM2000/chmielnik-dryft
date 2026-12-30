@@ -16,6 +16,9 @@ try {
   const b0 = await B.run('ghost=0;return [me.x,me.z,me.yaw]'); await A.run(`ghost=0;me.place(${b0[0]}-9*Math.cos(${b0[2]}),${b0[1]}+9*Math.sin(${b0[2]}),${b0[2]});await new Promise(r=>setTimeout(r,600));me.vx=9*Math.cos(me.yaw);me.vz=-9*Math.sin(me.yaw)`); await sleep(1800);
   const b1 = await B.run('return [me.x,me.z]'), push = Math.hypot(b1[0] - b0[0], b1[1] - b0[1]); check('collision pushes B', push > 1, `${push.toFixed(1)} m`);
   await A.run(`Net.send({t:'chat',m:'hello-test'})`); await sleep(500); check('chat arrives once', await B.run(`return document.getElementById('log').textContent.split('hello-test').length===2`));
+  await A.run('ghost=0;me.vx=me.vz=0;Look.set([2,2,4,1,4,4,0,2,1,0,1,3,2,3]);Foot.done()'); await sleep(1300); const see = await A.run('Foot.exit();return Foot.on'); await A.run('acts.gas=true'); await sleep(1500); await A.run('acts.gas=false'); await sleep(900);
+  const w = await A.run('return [Foot.x,Foot.z,Math.hypot(Foot.x-me.x,Foot.z-me.z)]'), p = await B.run('const o=[...others.values()][0];return [o.ped.x,o.ped.z,o.ped.g.visible,o.cfg.po.join()]'), off = Math.hypot(w[0] - p[0], w[1] - p[1]);
+  check('B sees A walking, with the chosen look', see && w[2] > 2 && p[2] && off < .2 && p[3] === '2,2,4,1,4,4,0,2,1,0,1,3,2,3', `error ${off.toFixed(2)} m`); await A.run('Foot.off()'); await sleep(700); check('B sees A back in the car', await B.run('return ![...others.values()][0].ped.g.visible'));
   await B.run('for(const m of Net.srv)m.w.close()'); await sleep(slow + 1500); check('reconnects after a dropped connection', await B.run('return Net.mask===3&&others.size===1'));
   await A.run('Story.gain(1234);Top.mine(777)');
   // a frozen page must not report its friends as gone: their messages are waiting in the queue

@@ -1,0 +1,130 @@
+// POSTAĆ GRACZA: kreator (zakładka w menu) i chodzenie pieszo. Ludzik to ten sam Actor co w scenkach, z głową z kurier.js (Face).
+// Wygląd to krótka lista liczb, więc mieści się w wiadomości do kolegów i na koncie
+const Look = {
+  // klucz w cfg: [nazwa, możliwości, klasa przycisków]; możliwość to napis albo [napis, kolor]
+  O: {
+    pH: ['Wzrost', ['Niski', 'Średni', 'Wysoki']], pW: ['Sylwetka', ['Szczupła', 'Normalna', 'Duża']],
+    pS: ['Skóra', [['Blada', 0xe2b99c], ['Jasna', 0xcf9f82], ['Śniada', 0xb98562], ['Oliwkowa', 0xa8774f], ['Brązowa', 0x7d5236], ['Ciemna', 0x553625]], 'sw'], pA: ['Wiek', ['Młody', 'Dojrzały']],
+    pF: ['Włosy', ['Łysa głowa', 'Krótkie', 'Irokez', 'Kręcone', 'Długie', 'Kucyk']], pK: ['Kolor włosów', [['Czarne', 0x17130f], ['Ciemny brąz', 0x3a2618], ['Brąz', 0x6a4526], ['Blond', 0xc49a55], ['Rude', 0x9a451c], ['Siwe', 0x9a9a98]], 'sw'],
+    pB: ['Zarost', ['Brak', 'Kilkudniowy', 'Wąsy', 'Broda']], pE: ['Oczy', [['Brązowe', 0x5a4630], ['Niebieskie', 0x5f86a8], ['Zielone', 0x4d6b52], ['Szare', 0x7b858c]], 'sw'], pG: ['Okulary', ['Brak', 'Zwykłe', 'Ciemne']],
+    pC: ['Na głowie', ['Nic', 'Z daszkiem', 'Zimowa', 'Kaptur']], pJ: ['Góra', ['Bluza', 'Puchówka', 'Dres']], pT: ['Kolor góry', [['Czarny', 0x15171c], ['Szary', 0x5a5f68], ['Granat', 0x1c2b4a], ['Czerwony', 0x9c1f22], ['Zielony', 0x1f5a38], ['Żółty', 0xc7952a], ['Fiolet', 0x54307a], ['Biały', 0xd4d6d8]], 'sw'],
+    pP: ['Spodnie', [['Czarne', 0x14161b], ['Jeans', 0x2f4468], ['Szare', 0x4a4e55], ['Moro', 0x3f4530], ['Beżowe', 0x8f7a58]], 'sw'], pD: ['Buty', [['Czarne', 0x101114], ['Białe', 0xdfe2e5], ['Czerwone', 0xa32024], ['Brązowe', 0x5a3a20]], 'sw']
+  },
+  HEAD: ['pS', 'pA', 'pF', 'pK', 'pB', 'pE', 'pG', 'pC'], DEF: [1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 2, 1, 1],
+  get K() { return Object.keys(this.O); }, pack() { return this.K.map(k => cfg[k]); },
+  // z sieci, z konta i z pamięci: tylko znane numery
+  vet(a) { return this.K.map((k, i) => { const v = Array.isArray(a) ? a[i] : -1; return Number.isInteger(v) && v >= 0 && v < this.O[k][1].length ? v : this.DEF[i]; }); },
+  set(a) { this.vet(a).forEach((v, i) => cfg[this.K[i]] = v); }, dice() { this.set(this.K.map(k => Math.random() * this.O[k][1].length | 0)); },
+  // ---------- ludzik z listy numerów
+  make(a) {
+    const o = {}; this.K.forEach((k, i) => o[k] = this.vet(a)[i]); const c = k => this.O[k][1][o[k]][1], skin = c('pS'), top = c('pT'), hx = v => '#' + v.toString(16).padStart(6, '0'), dim = (v, q) => new T.Color(v).multiplyScalar(q).getHex(), rgba = (v, q) => `rgba(${v >> 16},${v >> 8 & 255},${v & 255},${q})`, hair = c('pK');
+    const A = new Actor({ h: [1.66, 1.78, 1.9][o.pH], skin, jacket: top, pants: c('pP') }), H = A.head, B = A.body, wide = [.9, 1, 1.17][o.pW];
+    // sylwetka: tułów i ramiona, bez głowy
+    for (const q of B.children) if (q.isMesh) { q.scale.x *= wide * (o.pW > 1 ? 1.08 : 1); q.scale.z *= wide; } for (const j of [A.J.l, A.J.r]) { j.a.position.z *= wide * (o.pJ === 1 ? .93 : .88); j.t.position.z *= lerp(1, wide, .7); for (const q of [j.t, j.k, j.a, j.e]) for (const m of q.children) if (m.isMesh) { m.scale.x *= lerp(1, wide, .7); m.scale.z *= lerp(1, wide, .7); } j.k.children[1].material = fmat(c('pD'), .6); }
+    part(B, new T.CapsuleGeometry(.082, .29 * wide, 6, 14).rotateX(Math.PI / 2), fmat(top), -.004, .505, 0);
+    Face.put(A, { seed: 7 + o.pS * 5 + o.pA, skin: hx(skin), lid: dim(skin, .82), lip: new T.Color(skin).lerp(new T.Color(0x9a4038), .38).getHex(), red: o.pS > 3 ? .06 : .17, bags: o.pA ? .4 : .14, beard: [0, .5, .12, 1.1][o.pB], old: o.pA, brow: rgba(dim(hair, .6), .8), hair: o.pF === 2 ? .3 : o.pF ? .1 : o.pC ? 0 : .02, hcol: rgba(hair, .6), line: .27, eye: hx(c('pE')), teeth: [[4, 4, 4, 4, 4, 4], [4, 4, 4, 4, 4]] });
+    const G = new T.Group(); G.position.y = .135; H.add(G); this.hair(G, o, fmat(hair, .92)); this.hat(G, o, top); if (o.pG) this.specs(G, o.pG); flat(G); this.top(A, o, top, wide);
+    for (const s of [-1, 1]) { const q = { J: { r: { h: s > 0 ? A.J.r.h : A.J.l.h } } }; fist(q, skin); if (s < 0) q.J.r.h.children[1].scale.z = -1; }
+    bake(B); bake(H); for (const j of [A.J.l, A.J.r]) for (const q of [j.a, j.e, j.t, j.k]) bake(q); A.g.traverse(q => { if (q.isMesh) q.receiveShadow = true; }); return A;
+  },
+  drop(A) { if (!A) return; scene.remove(A.g); A.g.traverse(q => { if (!q.isMesh) return; if (q.geometry !== Face.t0 && q.geometry !== Face.g0) q.geometry.dispose(); const m = q.material; if (m.map && m.map.isCanvasTexture && m !== One.m) { m.map.dispose(); m.dispose(); } }); },
+  // włosy, broda i czapki to siatka twarzy odsunięta od skóry tam, gdzie maska f(kąt od przodu, y, x, z) > 0; na brzegu chowa się pod skórę
+  grow(f, th, soft = .012) {
+    const g0 = Face.geo(), P0 = g0.attributes.position, N = g0.attributes.normal, n = P0.count, P = new Float32Array(n * 3), M = new Float32Array(n), I = []; for (let i = 0; i < n; i++) { const x = P0.getX(i), y = P0.getY(i), z = P0.getZ(i), m = M[i] = sstep(0, soft, f(Math.abs(Math.atan2(z / .081, x / .1)), y, x, z)), t = m ? -.003 + m * ((typeof th === 'function' ? th(x, y, z) : th) + .003) : -.003; P[i * 3] = x + N.getX(i) * t; P[i * 3 + 1] = y + N.getY(i) * t; P[i * 3 + 2] = z + N.getZ(i) * t; }
+    const X = g0.index.array; for (let i = 0; i < X.length; i += 3) if (M[X[i]] + M[X[i + 1]] + M[X[i + 2]] > 0) I.push(X[i], X[i + 1], X[i + 2]); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('uv', g0.attributes.uv.clone()); g.setIndex(I); g.computeVertexNormals(); return g;
+  },
+  // linia włosów: czoło, skronie, za uchem, kark
+  line(a) { const L = [[0, .070], [.55, .074], [.95, .050], [1.3, .012], [1.5, -.012], [1.75, .004], [2.1, -.040], [3.15, -.074]]; let i = 1; while (i < L.length - 1 && a > L[i][0]) i++; const [p, u] = L[i - 1], [q, v] = L[i]; return lerp(u, v, clamp((a - p) / (q - p), 0, 1)); },
+  hair(G, o, m) {
+    const f = o.pF, hid = o.pC; if (!f || hid === 3) return; const strand = (x, y, z) => .0014 * Math.sin(z * 420 + x * 90) + .0010 * Math.sin(z * 980 + y * 300), H = (a, y) => y - this.line(a);
+    if (f === 2) { if (!hid) part(G, this.grow((a, y, x, z) => Math.min(.017 - Math.abs(z), a < 1.5 ? y - .062 : y + .05), (x, y, z) => sstep(.045, .115, y - Math.min(x, 0) * 2) * (.042 + .014 * Math.sin(Math.atan2(y, x) * 17)) * (1 - (z / .019) ** 2 * .55), .006), m, 0, 0, 0); return; }
+    part(G, this.grow(H, hid ? .006 : f === 3 ? .014 : (x, y, z) => .009 + .012 * sstep(.02, .12, y) + strand(x, y, z)), m, 0, 0, 0);
+    if (f === 3) { const r = rng(5), P = Face.geo().attributes.position; for (let i = 0, k = 0; i < 4000 && k < 120; i++) { const j = r() * P.count | 0, x = P.getX(j), y = P.getY(j), z = P.getZ(j), a = Math.abs(Math.atan2(z / .081, x / .1)), e = H(a, y); if (e < .006 || hid && y > .035 || r() > Math.sqrt(1 - Math.min((y / .1271) ** 2, 1)) + .06) continue; k++; const q = 1.13; part(G, new T.SphereGeometry(.017 + r() * .008, 7, 5), m, x * q, y * q, z * q * 1.02); } }
+    if (f === 4) { part(G, this.grow((a, y) => a > 1.62 ? .02 : 0, (x, y) => .016 + .018 * sstep(.05, -.11, y)), m, 0, 0, 0); part(G, new T.CapsuleGeometry(.062, .15, 6, 18).scale(.55, 1, 1.45), m, -.082, -.125, 0, 0, 0, -.10); for (const s of [-1, 1]) part(G, new T.CapsuleGeometry(.021, .17, 5, 12).scale(1.35, 1, .8), m, -.026, -.070, s * .087, s * -.05, 0, 0); }
+    if (f === 5) { part(G, new T.TorusGeometry(.018, .008, 6, 14).rotateY(1.3), fmat(0xa32024, .6), -.132, .035, 0); part(G, new T.CapsuleGeometry(.026, .17, 5, 12), m, -.166, -.055, 0, 0, 0, -.22); part(G, new T.SphereGeometry(.026, 10, 8), m, -.144, .032, 0); }
+  },
+  hat(G, o, top) {
+    if (o.pC === 1) { const m = fmat(new T.Color(top).multiplyScalar(.7).getHex(), .85); part(G, this.grow((a, y, x) => y - .042 - x * .10, (x, y) => .013 + .010 * sstep(.04, .11, y), .003), m, 0, 0, 0); part(G, new T.CylinderGeometry(.078, .078, .006, 30, 1, false, 0, Math.PI).scale(1, 1, 1.18).scale(1.05, 1, .92), m, .070, .046, 0, 0, 0, -.20); part(G, new T.SphereGeometry(.009, 8, 6).scale(1, .6, 1), m, .002, .151, 0); }
+    if (o.pC === 2) { const m = fmat(new T.Color(top).multiplyScalar(.75).getHex(), .97), w = fmat(0xd9dce0, .97); part(G, this.grow((a, y, x) => y - .034 - x * .19, (x, y, z) => .020 + .0016 * Math.sin(Math.atan2(z, x) * 44) + .012 * sstep(.05, .12, y), .004), m, 0, 0, 0); part(G, this.grow((a, y, x) => { const q = y - .031 - x * .19; return Math.min(q, .036 - q); }, (x, y, z) => .027 + .0016 * Math.sin(Math.atan2(z, x) * 44), .010), w, 0, 0, 0); part(G, new T.SphereGeometry(.033, 14, 12), w, -.006, .182, 0); }
+    if (o.pC === 3) { const ja = fmat(top, .92), pr = [[.004, -.170], [.07, -.160], [.122, -.120], [.146, -.06], [.146, 0], [.135, .055], [.122, .085], [.113, .088], [.108, .075], [.118, .03], [.122, -.05], [.09, -.12]]; part(G, new T.LatheGeometry(pr.map(q => new T.Vector2(...q)), 32).rotateZ(-Math.PI / 2).scale(1, 1.16, .92), ja, 0, .002, 0); part(G, new T.TorusGeometry(.088, .034, 12, 26).rotateX(Math.PI / 2).scale(1.05, 1.1, 1.05), ja, -.016, -.135, 0, 0, 0, -.12); }
+  },
+  specs(G, k) { const m = fmat(0x111215, .35), l = fmat(k > 1 ? 0x08090b : 0x9fb4c0, .08, k > 1 ? .3 : .5), x = Face.x(.012, .031) + .019; for (const s of [-1, 1]) { part(G, new T.TorusGeometry(.023, .0026, 6, 26).rotateY(Math.PI / 2).scale(1, .85, 1), m, x, .012, s * .031); if (k > 1) part(G, new T.CylinderGeometry(.023, .023, .003, 24).rotateZ(Math.PI / 2).scale(1, .85, 1), l, x, .012, s * .031); part(G, new T.BoxGeometry(.115, .004, .003), m, x - .057, .016, s * .070, 0, s * .27, 0); } part(G, new T.BoxGeometry(.003, .003, .018), m, x + .002, .016, 0); },
+  top(A, o, c, w) {
+    const B = A.body, m = fmat(c), wh = fmat(0xd9dde2, .8), dk = fmat(new T.Color(c).multiplyScalar(.6).getHex(), .92); if (o.pB > 1) { const h = fmat(this.O.pK[1][o.pK][1], .95), nap = (x, y, z) => .0012 * Math.sin(z * 700 + y * 260), F = new T.Group(); F.position.y = .135; A.head.add(F); part(F, this.grow((a, y, x, z) => x < .04 ? 0 : Math.min(.0085 - Math.abs(y + .0385 + Math.abs(z) * .16), .031 - Math.abs(z)), (x, y, z) => .006 + nap(x, y, z), .005), h, 0, 0, 0); if (o.pB === 3) part(F, this.grow((a, y, x, z) => a > 1.5 ? 0 : Math.min(Math.hypot((y + .052) / .017, z / .031) * .02 - .02, a > 1.05 ? .012 - y - (1.5 - a) * .04 : -.030 - y - Math.max(0, .05 - Math.abs(z)) * .1), (x, y, z) => .007 + .012 * sstep(-.06, -.12, y) + nap(x, y, z), .008), h, 0, 0, 0); flat(F); }
+    if (o.pJ === 0) { part(B, new T.BoxGeometry(.03, .13, .25 * w, 2, 2, 4), dk, .138 * w, .15, 0, 0, 0, -.06); for (const z of [-.04, .04]) part(B, new T.CapsuleGeometry(.005, .12, 3, 6), wh, .148 * w, .44, z, 0, 0, -.12); if (o.pC !== 3) part(B, new T.TorusGeometry(.085, .036, 10, 24).rotateX(Math.PI / 2).scale(1.1, 1, 1.15), m, -.03, .585, 0, 0, 0, .25); }
+    if (o.pJ === 1) { for (let i = 0; i < 5; i++) part(B, new T.TorusGeometry(.142, .048, 10, 30).rotateX(Math.PI / 2).scale(.84 * w, 1, 1.12 * w), m, 0, .13 + i * .088, 0); part(B, new T.TorusGeometry(.07, .034, 10, 22).rotateX(Math.PI / 2), m, 0, .615, 0); part(B, new T.BoxGeometry(.006, .42, .012), dk, .167 * w, .32, 0); for (const j of [A.J.l, A.J.r]) for (const [q, n] of [[j.a, 3], [j.e, 3]]) for (let i = 0; i < n; i++) part(q, new T.TorusGeometry(.044, .029, 8, 18).rotateX(Math.PI / 2), m, 0, -.03 - i * .085, 0); }
+    if (o.pJ === 2) { part(B, new T.TorusGeometry(.062, .02, 8, 20).rotateX(Math.PI / 2), m, 0, .6, 0); part(B, new T.BoxGeometry(.005, .46, .01), wh, .141 * w, .33, 0); for (const j of [A.J.l, A.J.r]) { const s = j === A.J.l ? -1 : 1, q = lerp(1, w, .7); for (const d of [-.018, 0, .018]) for (const [p, h, r, y] of [[j.a, .24, .0585, -.13], [j.e, .2, .0505, -.11], [j.t, .34, .0785, -.2], [j.k, .3, .0625, -.18]]) part(p, new T.BoxGeometry(.009, h, .006), wh, d, y, s * r * q).castShadow = false; } }
+  }
+};
+
+// CHODZENIE: gracz obok auta. Auto stoi na ręcznym z wyłączonym silnikiem, reszta gry liczy dalej po aucie
+Object.assign(Actor.P, { run: [.35, .12, 1.35, .35, .12, 1.35, .16, -.05], wave: Actor.P.wave || [.10, .10, .62, 1.35, .28, .95, .02, .02], hello: [.05, .08, .12, 2.7, .25, .5, 0, 0], down: [1.2, .9, .3, 1.2, .9, .3, 0, 0] });
+const Foot = {
+  on: false, x: 0, z: 0, yaw: 0, v: 0, cy: 0, down: 0, vx: 0, vz: 0, hi: 0, tab: false, face: 0, zf: 0, R: .27, WALK: 1.7, RUN: 5.4, a: null,
+  init() { Look.set(cfg.pH === undefined ? null : Look.pack()); this.redo(); },
+  redo() { const v = this.a && this.a.g.visible; Look.drop(this.a); this.a = Look.make(Look.pack()); this.a.g.visible = !!v; this.at0 = null; },
+  // punkt gracza na mapce i dla cieni: pieszy albo auto
+  get at() { return this.on ? this : me; },
+  // miejsce obok auta: od strony kierowcy, potem pasażera, z tyłu, z przodu
+  spot() { const c = Math.cos(me.yaw), s = Math.sin(me.yaw), w = me.spec.w + .5, l = me.spec.wb / 2 + 1.35; for (const [a, b] of [[.15, -w], [.15, w], [-l, 0], [l, 0]]) { const x = me.x + a * c + b * s, z = me.z - a * s + b * c; if (!World.hit(x, z, this.R) && !World.inBld(x, z, .2)) return [x, z, me.yaw - Math.sign(b) * Math.PI / 2]; } return null; },
+  toggle() { this.on ? this.board() : this.exit(); },
+  exit() {
+    if (!playing || Story.cut) return; const no = Cop.mine ? 'Nie teraz, masz policję na karku.' : me.tum || me.speed > 1.2 ? 'Najpierw zatrzymaj auto.' : ''; if (no) { UI.toast(no, 2500); return; } const p = this.spot(); if (!p) { UI.toast('Nie ma jak otworzyć drzwi. Podjedź kawałek.', 3000); return; }
+    bankDrift(); dropRope(); Paka.ask?.(false); this.eng = !me.dead; me.dead = true; me.vx = me.vz = me.r = 0; [this.x, this.z, this.yaw] = p; this.on = true; this.v = this.down = this.vx = this.vz = this.hi = 0; this.car = [me.x, me.z]; this.cm = camMode; camMode = 1; mouse.yaw = 0; mouse.pitch = 0; this.cy = me.yaw; this.cd = 0; acts = {}; Touch.free?.(); Touch.end?.(); this.a.pose('stand', true); if (Snd.ac) Snd.thud(.5); this.body();
+    UI.toast(TOUCH ? 'Lewy kciuk: chodzenie. Do końca: bieg. Przycisk „Wsiądź” przy aucie.' : `${keyName(keys.gas)} ${keyName(keys.left)} ${keyName(keys.brake)} ${keyName(keys.right)}: chodzenie, Shift: bieg, ${keyName(keys.horn)}: machanie, ${keyName(keys.door)} przy aucie: wsiadasz.`, 7000);
+  },
+  near() { const q = this.box(me, this.x, this.z); return Math.hypot(q[0], q[1]) < 1.5; },
+  board() { if (this.down > 0) return; if (!this.near()) { UI.toast('Podejdź do swojego auta, żeby wsiąść.', 2500); return; } this.off(); },
+  // z powrotem za kółkiem, także przy lawecie, powrocie na drogę i scence
+  off() { if (!this.on) return; this.on = false; this.v = 0; this.a.hide(); this.a.v = 0; camMode = this.cm; mouse.yaw = mouse.pitch = 0; cs.p.y = 0; cs.y = me.yaw; acts = {}; Touch.free?.(); Touch.end?.(); if (Snd.ac) Snd.thud(.5); if (this.eng && me.dead && !Fuel.dry && me.start()) Snd.ac && Snd.starter(); this.body(); },
+  body() { document.body.classList.toggle('foot', this.on); },
+  // wektor od brzegu auta do punktu, w układzie auta; [0, 0] = w środku
+  box(c, x, z) { const k = Math.cos(c.yaw), n = Math.sin(c.yaw), dx = x - c.x, dz = z - c.z, l = dx * k - dz * n, w = dx * n + dz * k, S = c.spec, f = S.wb / 2 + S.front, r = -S.wb / 2 - S.rear; return [l - clamp(l, r, f), w - clamp(w, -S.w, S.w), l, w, f, r, S.w]; },
+  // auto wypycha pieszego, a rozpędzone przewraca
+  car1(c) {
+    if (Math.abs(c.x - this.x) > 5 || Math.abs(c.z - this.z) > 5 || c.y - World.ground(this.x, this.z) > 1.5) return; let [a, b, l, w, f, r, W] = this.box(c, this.x, this.z), d = Math.hypot(a, b); if (d >= this.R) return; let p = this.R - d; if (d < 1e-4) { const q = [f - l, l - r, W - w, W + w], i = q.indexOf(Math.min(...q)); a = [1, -1, 0, 0][i]; b = [0, 0, 1, -1][i]; p = q[i] + this.R; d = 1; } a /= d; b /= d; const k = Math.cos(c.yaw), n = Math.sin(c.yaw), nx = a * k + b * n, nz = -a * n + b * k; this.x += nx * p; this.z += nz * p;
+    const v = c.vx * nx + c.vz * nz; if (v > 2.2 && !(this.down > 0)) { this.down = 2.6; const q = Math.min(1, 9 / Math.hypot(c.vx, c.vz)); this.vx = c.vx * .8 * q + nx; this.vz = c.vz * .8 * q + nz; if (Snd.ac) Snd.thud(clamp(v / 8, .4, 1.2)); }
+  },
+  // co klatkę, po policzeniu aut
+  tick(dt) {
+    const A = this.a, d = $('tb-door'); if (!A) return; if (this.on && Math.hypot(me.x - this.car[0], me.z - this.car[1]) > 7) this.off(); if (!this.on) { if (!this.pre()) A.hide(); if (this.pre()) this.show(dt); return; } this.car = [me.x, me.z];
+    let mx = 0, my = 0; if (playing && !UI.typing) { my = (acts.gas || down.ArrowUp ? 1 : 0) - (acts.brake || down.ArrowDown ? 1 : 0); mx = (acts.right || down.ArrowRight ? 1 : 0) - (acts.left || down.ArrowLeft ? 1 : 0); }
+    let run = this.shift && playing; if (TOUCH && playing && (Touch.sx || Touch.sy)) { mx = Touch.sx; my = -Touch.sy; run = Math.hypot(mx, my) > .92; } const g = playing && [...(navigator.getGamepads?.() || [])].find(q => q && q.connected); if (g) { const ax = g.axes[0] || 0, ay = g.axes[1] || 0; if (Math.hypot(ax, ay) > .18) { mx = ax; my = -ay; run = (g.buttons[7]?.value || 0) > .3 || (g.buttons[0]?.value || 0) > .5; } const rx = g.axes[2] || 0; if (Math.abs(rx) > .15) { mouse.yaw = -rx * 2.6 * dt; mouse.idle = 0; } }
+    // kierunek względem kamery; kamera sama wolno wraca za plecy
+    this.cy += mouse.yaw; mouse.yaw = 0; const L = Math.min(1, Math.hypot(mx, my)); let want = 0; if (this.down > 0) { this.down -= dt; const k = Math.exp(-dt * 2.4); this.x += this.vx * dt; this.z += this.vz * dt; this.vx *= k; this.vz *= k; this.v = 0; } else if (L > .12) { want = (run ? this.RUN : this.WALK) * (run ? 1 : L); const a = this.cy + Math.atan2(-mx, my); this.yaw += Cop.wrap(a - this.yaw) * (1 - Math.exp(-dt * 11)); this.hi = 0; if (!mouse.drag && mouse.idle > .8) this.cy += clamp(Cop.wrap(this.yaw - this.cy), -1.2, 1.2) * Math.min(1, dt * (run ? 1.5 : .9)); }
+    this.v += (want - this.v) * (1 - Math.exp(-dt * 9)); if (this.v < .03 && !want) this.v = 0; this.x += Math.cos(this.yaw) * this.v * dt; this.z -= Math.sin(this.yaw) * this.v * dt; if (this.hi > 0) this.hi -= dt;
+    for (let i = 0; i < 2; i++) { const h = World.hit(this.x, this.z, this.R); if (h) { this.x += h.nx * h.depth; this.z += h.nz * h.depth; } } this.car1(me); for (const o of others.values()) if (o.buf.length && !o.ghost) this.car1(o.car); for (const u of Cop.units) if (u.m.root.visible) this.car1(u.car);
+    this.draw(A, this.x, this.z, this.yaw, this.v, (this.hi > 0 ? 2 : 0) | (this.down > 0 ? 4 : 0), dt); if (d) d.classList.toggle('dim', !this.near());
+  },
+  draw(A, x, z, yaw, v, f, dt) {
+    A.x = x; A.z = z; A.yaw = yaw; A.v = f & 4 ? 0 : v; A.g.visible = true; A.pose(f & 4 ? 'down' : v > 3.2 ? 'run' : f & 2 ? 'hello' : 'stand'); A.tick(dt); if (f & 2 && !(f & 4)) A.J.r.e.rotation.z = .5 + Math.sin(T0 * 9) * .35; const t = A.lie = (A.lie || 0) + ((f & 4 ? 1 : 0) - (A.lie || 0)) * (1 - Math.exp(-dt * (f & 4 ? 9 : 5))); A.g.rotation.z = t * 1.5; if (t > .01) A.g.position.y += t * .16;
+    const b = T0 * .29 + (A.o.h * 7) % 1; A.face.set(f & 2 ? .8 : .12, b % 1 < .02 ? .05 : 0); A.face.fine.visible = cam.position.distanceToSquared(A.g.position) < 200;
+  },
+  // ---------- kamera za plecami, nie wchodzi w budynki ani pod ziemię
+  camera(dt) {
+    const a = this.cy + (acts.back ? Math.PI : 0), el = .20 + mouse.pitch * .9, gy = World.ground(this.x, this.z), y = this.cgy = this.cd ? this.cgy + (gy - this.cgy) * (1 - Math.exp(-dt * 10)) : gy, hy = y + 1.52, sx = Math.sin(a) * .28, sz = Math.cos(a) * .28; let D = clamp(3.1 * mouse.zoom, 1.4, 7), ok = D; const P = q => [this.x + sx - Math.cos(a) * q * Math.cos(el), hy + Math.sin(el) * q, this.z + sz + Math.sin(a) * q * Math.cos(el)];
+    for (let q = .4; q <= D; q += .3) { const [x, , z] = P(q); if (World.inBld(x, z, .25)) { ok = Math.max(.5, q - .35); break; } } this.cd = !this.cd || ok < this.cd ? ok : this.cd + (ok - this.cd) * (1 - Math.exp(-dt * 4)); const [x, h, z] = P(this.cd); cam.position.set(x, Math.max(h, World.ground(x, z) + .3), z); cam.lookAt(this.x + sx, hy - .06, this.z + sz); this.fov(56 + this.v);
+  },
+  fov(f) { if (Math.abs(cam.fov - f) > .02) { cam.fov += (f - cam.fov) * .12; cam.updateProjectionMatrix(); } },
+  // ---------- podgląd w menu: postać staje obok auta, kamera od przodu; przy twarzy podjeżdża bliżej
+  pre() { return this.tab && !playing && !$('menu').hidden; },
+  show(dt) { if (!this.at0) this.at0 = this.spot() || [me.x + 3, me.z + 3, 0]; const [x, z] = this.at0; this.draw(this.a, x, z, this.at0[2] - .25 + mouse.yaw, 0, 0, dt); },
+  shoot(dt) {
+    if (!this.at0) return; const [x, z, w] = this.at0, y = World.ground(x, z), k = this.zf += ((this.face ? 1 : 0) - this.zf) * (1 - Math.exp(-dt * 5)), h = this.a.o.h, P = $('side').offsetWidth / innerWidth, f = 34, tall = P > .9, d = lerp(3.9, 1.35, k) * (cam.aspect < 1 ? 1.2 : 1), ly = lerp(h * .5, h * .915, k), fx = Math.cos(w), fz = -Math.sin(w), s = tall ? 0 : P * Math.tan(f * Math.PI / 360) * cam.aspect * d, rx = -fz, rz = fx;
+    cam.position.set(x + fx * d + rx * s, y + ly + lerp(.25, .04, k), z + fz * d + rz * s); cam.lookAt(x + rx * s, y + ly, z + rz * s); if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); }
+  },
+  // lampka z kabiny doświetla postać w menu, jak twarze w scenkach
+  light() { const l = Lt.cab; if (!this.pre() || !this.at0) { if (this.ld) { l.distance = this.ld; l.color.setHex(0xffa468); this.ld = 0; } return; } this.ld ||= l.distance; const [x, z, w] = this.at0; l.position.set(x + Math.cos(w) * 1.7, World.ground(x, z) + 2.05, z - Math.sin(w) * 1.7); l.distance = 7; l.color.setHex(0xffe4d0); l.intensity = TIMES[cfg.time].lamp ? 6 : 0; },
+  // ---------- koledzy: [pieszo + 2 macha + 4 leży, x, z, kierunek, prędkość] na końcu wiadomości o pozycji
+  net() { return this.on ? [1 | (this.hi > 0 ? 2 : 0) | (this.down > 0 ? 4 : 0), rd(this.x), rd(this.z), rd(this.yaw, 100), rd(this.v, 10)] : [0]; },
+  other(o, A, B, k, dt) {
+    if (!o.ped) return; /* radiowozy i auta ze scenek */ const f = B[23] | 0; if (!(f & 1)) { o.ped.hide(); return; } const q = A[23] & 1 && Math.hypot(A[24] - B[24], A[25] - B[25]) < 12 ? A : B, x = lerp(q[24], B[24], k), z = lerp(q[25], B[25], k); if (Math.hypot(x - cam.position.x, z - cam.position.z) > 220) o.ped.hide(); else this.draw(o.ped, x, z, q[26] + Cop.wrap(B[26] - q[26]) * k, clamp(B[27], 0, 7), f, dt); o.tag.position.set(x, World.ground(x, z) + o.ped.o.h + .32, z);
+  },
+  // ---------- zakładka w menu
+  menu(p) {
+    p.replaceChildren(); const b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.textContent = 'Losuj postać'; b.onclick = () => { Look.dice(); this.done(); const y = p.scrollTop; this.menu(p); p.scrollTop = y; }; p.append(b);
+    for (const k of Look.K) { const [t, l, c] = Look.O[k]; UI.opt(p, t, k, l.map((v, i) => Array.isArray(v) ? [i, v[0], v[1]] : [i, v]), c || '', () => { this.face = Look.HEAD.includes(k) ? 1 : 0; this.done(); }); }
+  },
+  done() { save(); this.redo(); clearTimeout(this.nt); if (Net.live) this.nt = setTimeout(() => Net.live && Net.send({ t: 'cfg', c: pubCfg() }), 800); }
+};
+for (const [n, v] of [['keydown', true], ['keyup', false]]) addEventListener(n, e => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') Foot.shift = v; }); addEventListener('blur', () => { Foot.shift = false; });

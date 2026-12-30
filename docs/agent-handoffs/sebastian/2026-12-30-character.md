@@ -1,0 +1,16 @@
+# Player character and walking (v48, branch `agent/sebastian/postac`)
+
+Status: done locally, waiting for owner approval to release.
+
+## What
+- Menu tab "Postać": 14 options, random button, live preview next to the car. `cfg.pH..pD`, sent to friends as `po` (14 small integers, sanitised by `Look.vet`), saved on the account as `look`. No server change.
+- `E` (touch: Więcej > Wysiądź, then the big Wsiądź button; pad: button 13) gets out when the car stands still, and in when next to the car. WASD walks relative to the camera, Shift runs, H waves. A car faster than about 8 km/h knocks the character down for 2.6 s, without money or health effects.
+- Engine is off and the hand brake is on while walking. Missions, fuel, couriers and police still look at the car, not the walker. A tow, a road reset or a scene puts the player back in the car. Getting out during a chase is refused.
+
+## Shared code touched
+- `kurier.js`: not changed; `Face`, `bake`, `fist`, `part` are reused.
+- `main.js`: `addOther` swaps only the figure when only the look changed; position message has fields 23-27 (flags, x, z, yaw, speed). Older clients ignore them and see the parked car.
+- `story.js`: `Actor.tick` has a second walk cycle for the player (scene walking is unchanged); `start()` calls `Foot.off()`.
+
+## Checks
+`postac`, `missions`, `fuel`, `courier`, `warmup`, `konto` on desktop and touch, `carport`, `multiplayer`: all pass. Headless Firefox: 0 late programs, changing the look takes about 0.1 s. Not tested: a real phone, a gamepad.
