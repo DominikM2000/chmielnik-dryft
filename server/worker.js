@@ -41,6 +41,11 @@ const OPS = {
     const u = await who(db, q.tok, now), mail = mailOf(q.mail); if (!u.admin) throw new Err('admin', 403); if (mail === u.mail) throw new Err('sam', 400);
     const r = await db.prepare('UPDATE konta SET admin = ?1 WHERE mail = ?2 RETURNING mail').bind(q.on === true ? 1 : 0, mail).first(); if (!r) throw new Err('brak', 404); return { mail, admin: q.on === true };
   },
+  // raport techniczny urządzenia, bez konta: jeden wiersz na uruchomienie gry, nadpisywany co minutę, kasowany po 30 dniach
+  async log(db, q, ip, now) {
+    const id = String(q.id), dev = String(q.dev); if (!/^[0-9a-f]{16}$/.test(id) || !/^[0-9a-f]{12}$/.test(dev)) throw new Err('dane', 400); const data = dataOf(q.data); if (data.length > 4000) throw new Err('dane', 413); await limit(db, 'log|' + ip, 200, now);
+    await db.prepare('INSERT INTO logi (id, dev, od, t, data) VALUES (?1, ?2, ?3, ?3, ?4) ON CONFLICT (id) DO UPDATE SET t = ?3, data = ?4 WHERE dev = ?2').bind(id, dev, now, data).run(); await db.prepare('DELETE FROM logi WHERE t < ?1').bind(now - 30 * DAY).run(); return {};
+  },
   async wyloguj(db, q) { await db.prepare('DELETE FROM sesje WHERE tok = ?1').bind(await sha(String(q.tok))).run(); return {}; }
 };
 

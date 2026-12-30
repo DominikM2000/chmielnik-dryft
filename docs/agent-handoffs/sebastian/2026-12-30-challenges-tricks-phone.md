@@ -18,3 +18,6 @@ A real phone: the frame-rate keeper was tested with simulated frame rates only. 
 ## v51: phone picture and frame rate
 Sebastian's phone reported "too many pixels" on v50 and the owner found the v50 picture too poor. The keeper now has two modes (menu "Ostrość obrazu"). "Ładny obraz" (default): bloom and snow always stay, sharpness never below 1.2 as in v49, so a weak chip may stay under 60. "Więcej FPS": sharpness down to 0.8 and shorter view. Levels: 1 shadows every other frame, 2 lower screen density, 3 2x MSAA, 4-5 shorter view. Phone scene target is R11G11B10 (fallback: half float). Tried and rejected: drawing the ground last or front to back (no gain).
 Phones show level-up, fuel and garage messages only in the toast (`UI.note`), not also in the log.
+
+## Device reports (requested by Sebastian on 2026-12-30)
+`src/logi.js` sends a technical report every minute to the account server, op `log`, table `logi`. Needs the new table from `server/schema.sql` and a deploy of `server/worker.js`; until then the game works and reports are refused silently. No nickname, e-mail, IP, room or position. Players can switch it off in the menu. Dominik should know about it.

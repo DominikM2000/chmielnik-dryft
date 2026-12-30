@@ -95,12 +95,12 @@ body:not(.touch) #log{left:0;bottom:calc(100% + 34px);width:420px}body:not(.touc
 <script>
 // ŁADOWANIE: ciężkie pliki idą z licznikiem procentów (telefon ma swoje, lżejsze: tools/telefon.mjs), potem kod gry w stałej kolejności.
 // Liczby to rozmiary plików w bajtach; pilnuje ich tests/ladowanie.mjs
-const LOAD = { p: 0, set(p, t) { this.p = Math.max(this.p, Math.min(p, 100)); document.getElementById('lbar').style.width = this.p + '%'; if (t) this.t = t; document.getElementById('ltxt').textContent = this.t + ' ' + Math.floor(this.p) + '%'; } };
+const LOAD = { p: 0, T: [], set(p, t) { if (t && t !== this.t && !t.startsWith('Modele')) this.T.push([t, performance.now()]);  this.p = Math.max(this.p, Math.min(p, 100)); document.getElementById('lbar').style.width = this.p + '%'; if (t) this.t = t; document.getElementById('ltxt').textContent = this.t + ' ' + Math.floor(this.p) + '%'; } };
 (() => {
   const tel = /[?&]touch\b/.test(location.search) || (matchMedia('(hover: none) and (pointer: coarse)').matches && navigator.maxTouchPoints > 0);
   const big = [['three.bundle',797218],['map',6831828],['extra',169833],['plac',8333],['orto',962376], ...(tel ? [['tel-assets',3390308],['tel-cars',6655286],['tel-trees',5749634]] : [['assets',17211559],['cars',8753893],['trees',15471057],['assets2',1608390]])];
   const code = [
-    'src/touch.js?v=51', 'src/world.js?v=51', 'src/extras.js?v=51', 'src/gfx.js?v=51', 'src/physics.js?v=51', 'src/car-model.js?v=51', 'src/audio.js?v=51', 'src/net.js?v=51',
+    'src/logi.js?v=51', 'src/touch.js?v=51', 'src/world.js?v=51', 'src/extras.js?v=51', 'src/gfx.js?v=51', 'src/physics.js?v=51', 'src/car-model.js?v=51', 'src/audio.js?v=51', 'src/net.js?v=51',
     'src/voice.js?v=51', 'src/gps.js?v=51', 'src/board.js?v=51', 'src/cop-model.js?v=51', 'src/small-cars.js?v=51', 'src/cop.js?v=51', 'src/story.js?v=51', 'src/fuel.js?v=51',
     'src/kurier.js?v=51', 'src/postac.js?v=51', 'src/poziom.js?v=51', 'src/garaz.js?v=51', 'src/poradnik.js?v=51', 'src/misje.js?v=51', 'src/ognisko.js?v=51', 'src/wyzwania.js?v=51',
     'src/styl.js?v=51', 'src/admin.js?v=51', 'src/konto.js?v=51', 'src/main.js?v=51', 'src/ui.js?v=51'
