@@ -1,11 +1,19 @@
 // DŹWIĘK: każdy silnik liczony z kolejności zapłonów → impulsy wydechu → rezonanse rury i tłumika → pętle na różnych obrotach
 const FIRE = { 4: [0, 180, 360, 540], 6: [0, 120, 240, 360, 480, 600], 8: [0, 90, 180, 270, 360, 450, 540, 630], 10: [0, 72, 144, 216, 288, 360, 432, 504, 576, 648] };
 const BANK8 = [0, 1, 1, 0, 1, 0, 0, 1]; // V8 z krzyżowym wałem: nierówne wydechy na bank = bulgot
+// jedna pętla silnika: czyste liczenie bez karty dźwiękowej, żeby mógł je robić osobny wątek
+function wave(e, id, rpm, load, sr) {
+    const S = e.snd, Tc = 120 / rpm, N = Math.max(4, Math.round(1.1 / Tc)), L = Math.round(N * Tc * sr), x = new Float32Array(L), R = rng(rpm + load * 7 + id.length * 99), F = FIRE[e.cyl], ca = Array.from({ length: e.cyl }, () => 1 + (R() - .5) * 2 * S.uneven), cd = Array.from({ length: e.cyl }, () => R() * .0011);
+    const pw = clamp((42 * S.width / 360) * (60 / rpm) + .0009, .001, .009) * sr | 0, amp = load ? 1 : .42; let lp = 0;
+    for (let n = 0; n < N; n++) for (let k = 0; k < e.cyl; k++) { const bank = S.bank === 1 ? BANK8[k] : S.bank === 2 ? k % 2 : 0, t0 = Math.round(((n + F[k] / 720) * Tc + cd[k] + bank * .0016) * sr), a = amp * ca[k] * (bank ? .72 : 1) * (1 + (R() - .5) * (load ? .14 : .4)); for (let i = 0; i < pw * 5; i++) { const u = i / pw, p = (u < 1 ? Math.sin(Math.PI * u) * (1 - .35 * u) : -.38 * Math.sin(Math.PI * Math.min((u - 1) / 1.6, 1)) * Math.exp(-(u - 1) * .8)), en = Math.exp(-u * 1.1), nz = (R() * 2 - 1); lp += (nz - lp) * .5; x[(t0 + i) % L] += a * (p + lp * S.noise * en * (load ? 1.5 : 1)); if (e.diesel && i < pw) x[(t0 + i) % L] += a * .55 * Math.sin(i / sr * 6.283 * 2350) * Math.exp(-i / sr * 1100); } }
+    let y = x; const comb = (D, g, damp) => { const o = new Float32Array(L), d = Math.max(2, D * sr | 0); let l = 0; for (let ps = 0; ps < 3; ps++) for (let i = 0; i < L; i++) { l += (o[(i - d + L * 9) % L] - l) * damp; o[i] = y[i] - g * l; } y = o; }; comb(S.pipe, S.g, .45); comb(S.pipe * .37, S.g * .6, .6);
+    const mix = new Float32Array(L); for (let i = 0; i < L; i++) mix[i] = y[i] * .42; for (const [f, g, Q] of S.f) { const w = 6.2832 * f / sr, al = Math.sin(w) / (2 * Q), c = Math.cos(w), a0 = 1 + al; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let ps = 0; ps < 2; ps++) for (let i = 0; i < L; i++) { const v = (al * y[i] - al * x2 + 2 * c * y1 - (1 - al) * y2) / a0; x2 = x1; x1 = y[i]; y2 = y1; y1 = v; if (ps) mix[i] += v * g * 1.6; } }
+    let rms = 0; for (let i = 0; i < L; i++) rms += mix[i] * mix[i]; rms = Math.sqrt(rms / L) || 1; const dr = S.drive * (load ? 1 : .55) / rms * .55; let hx = 0, hy = 0; const o = new Float32Array(L); for (let ps = 0; ps < 2; ps++) for (let i = 0; i < L; i++) { const v = Math.tanh(mix[i] * dr + .12) - .12; hy = .9955 * (hy + v - hx); hx = v; o[i] = hy; } let pk = 0; for (let i = 0; i < L; i++) pk = Math.max(pk, Math.abs(o[i])); for (let i = 0; i < L; i++) o[i] *= .8 / pk; return o;
+}
 const Snd = {
   loops: {},
   init() { if (this.ac) return; this.session('playback'); const a = this.ac = new (window.AudioContext || webkitAudioContext)(); this.out = a.createDynamicsCompressor(); this.out.threshold.value = -16; this.out.ratio.value = 5; this.master = a.createGain(); this.master.gain.value = this.vol ?? .8; (TOUCH ? this.small(this.out) : this.out).connect(this.master).connect(a.destination);
-    const n = a.sampleRate * 2, b = this.noise = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-    const ir = a.createBuffer(2, a.sampleRate * .9 | 0, a.sampleRate); for (const c of [0, 1]) { const q = ir.getChannelData(c); let l = 0; for (let i = 0; i < q.length; i++) { l += ((Math.random() * 2 - 1) - l) * .35; q[i] = l * Math.exp(-i / a.sampleRate * 6.5) * (i > 700 ? 1 : 0); } } this.rev = a.createConvolver(); this.rev.buffer = ir; const g = a.createGain(); g.gain.value = .35; this.rev.connect(g).connect(this.out); },
+    if (!this.nz) this.pre(); const b = this.noise = a.createBuffer(1, this.nz.length, this.SR); b.getChannelData(0).set(this.nz); const ir = a.createBuffer(2, this.ir[0].length, a.sampleRate); for (const c of [0, 1]) ir.getChannelData(c).set(this.ir[c]); this.rev = a.createConvolver(); this.rev.buffer = ir; const g = a.createGain(); g.gain.value = .35; this.rev.connect(g).connect(this.out); },
   // iPhone: bez tego boczny przełącznik wyciszenia wycisza też grę (starsze iOS: cicha pętla w <audio>)
   session(t) {
     try { if (navigator.audioSession) { navigator.audioSession.type = t; return; } } catch { }
@@ -27,15 +35,25 @@ const Snd = {
     if (a.state !== 'running') { this.ct = -1; a.resume().catch(() => { }); return; } const n = performance.now();
     if (this.ct === a.currentTime && n - this.cn > 700) { this.ct = -1; a.suspend().then(() => a.resume()).catch(() => { }); } else if (this.ct !== a.currentTime) { this.ct = a.currentTime; this.cn = n; }
   },
-  synth(id, rpm, load) {
-    const e = ENGINES[id], S = e.snd, sr = this.ac.sampleRate, Tc = 120 / rpm, N = Math.max(4, Math.round(1.1 / Tc)), L = Math.round(N * Tc * sr), x = new Float32Array(L), R = rng(rpm + load * 7 + id.length * 99), F = FIRE[e.cyl], ca = Array.from({ length: e.cyl }, () => 1 + (R() - .5) * 2 * S.uneven), cd = Array.from({ length: e.cyl }, () => R() * .0011);
-    const pw = clamp((42 * S.width / 360) * (60 / rpm) + .0009, .001, .009) * sr | 0, amp = load ? 1 : .42; let lp = 0;
-    for (let n = 0; n < N; n++) for (let k = 0; k < e.cyl; k++) { const bank = S.bank === 1 ? BANK8[k] : S.bank === 2 ? k % 2 : 0, t0 = Math.round(((n + F[k] / 720) * Tc + cd[k] + bank * .0016) * sr), a = amp * ca[k] * (bank ? .72 : 1) * (1 + (R() - .5) * (load ? .14 : .4)); for (let i = 0; i < pw * 5; i++) { const u = i / pw, p = (u < 1 ? Math.sin(Math.PI * u) * (1 - .35 * u) : -.38 * Math.sin(Math.PI * Math.min((u - 1) / 1.6, 1)) * Math.exp(-(u - 1) * .8)), en = Math.exp(-u * 1.1), nz = (R() * 2 - 1); lp += (nz - lp) * .5; x[(t0 + i) % L] += a * (p + lp * S.noise * en * (load ? 1.5 : 1)); if (e.diesel && i < pw) x[(t0 + i) % L] += a * .55 * Math.sin(i / sr * 6.283 * 2350) * Math.exp(-i / sr * 1100); } }
-    let y = x; const comb = (D, g, damp) => { const o = new Float32Array(L), d = Math.max(2, D * sr | 0); let l = 0; for (let ps = 0; ps < 3; ps++) for (let i = 0; i < L; i++) { l += (o[(i - d + L * 9) % L] - l) * damp; o[i] = y[i] - g * l; } y = o; }; comb(S.pipe, S.g, .45); comb(S.pipe * .37, S.g * .6, .6);
-    const mix = new Float32Array(L); for (let i = 0; i < L; i++) mix[i] = y[i] * .42; for (const [f, g, Q] of S.f) { const w = 6.2832 * f / sr, al = Math.sin(w) / (2 * Q), c = Math.cos(w), a0 = 1 + al; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let ps = 0; ps < 2; ps++) for (let i = 0; i < L; i++) { const v = (al * y[i] - al * x2 + 2 * c * y1 - (1 - al) * y2) / a0; x2 = x1; x1 = y[i]; y2 = y1; y1 = v; if (ps) mix[i] += v * g * 1.6; } }
-    let rms = 0; for (let i = 0; i < L; i++) rms += mix[i] * mix[i]; rms = Math.sqrt(rms / L) || 1; const dr = S.drive * (load ? 1 : .55) / rms * .55; let hx = 0, hy = 0; const b = this.ac.createBuffer(1, L, sr), o = b.getChannelData(0); for (let ps = 0; ps < 2; ps++) for (let i = 0; i < L; i++) { const v = Math.tanh(mix[i] * dr + .12) - .12; hy = .9955 * (hy + v - hx); hx = v; o[i] = hy; } let pk = 0; for (let i = 0; i < L; i++) pk = Math.max(pk, Math.abs(o[i])); for (let i = 0; i < L; i++) o[i] *= .8 / pk; return b;
+  // Liczenie jednego silnika trwa na telefonie pół sekundy, dlatego robi to osobny wątek jeszcze w czasie ładowania, a dla kolegów w tle.
+  // Stała częstotliwość: brzmienie nie zależy od urządzenia, a liczyć można, zanim gracz włączy dźwięk
+  SR: 44100, raw: {}, wait: {}, base: id => ENGINES[id].like || id, rpms(e) { const p = [e.idle]; while (p[p.length - 1] * 1.42 < e.red) p.push(p[p.length - 1] * 1.42); p.push(e.red); return p; },
+  calc(id) { const e = ENGINES[id]; return this.rpms(e).map(r => ({ r, on: wave(e, id, r, 1, this.SR), off: wave(e, id, r, 0, this.SR) })); },
+  pre() {
+    const n = this.SR * 2, d = this.nz = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this.ir = [0, 1].map(() => { const q = new Float32Array(this.SR * .9 | 0); let l = 0; for (let i = 0; i < q.length; i++) { l += ((Math.random() * 2 - 1) - l) * .35; q[i] = l * Math.exp(-i / this.SR * 6.5) * (i > 700 ? 1 : 0); } return q; });
+    try {
+      const src = `const FIRE=${JSON.stringify(FIRE)},BANK8=${JSON.stringify(BANK8)},clamp=${clamp};${rng};${wave};onmessage=({data:q})=>{const P=q.p.map(r=>({r,on:wave(q.e,q.id,r,1,q.sr),off:wave(q.e,q.id,r,0,q.sr)}));postMessage({id:q.id,P},P.flatMap(l=>[l.on.buffer,l.off.buffer]));}`, u = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), w = this.wk = new Worker(u);
+      w.onmessage = ({ data }) => { this.raw[data.id] = data.P; this.done(data.id); }; w.onerror = () => { this.wk = null; for (const id in this.wait) this.done(id); };
+    } catch { this.wk = null; }
+    this.prep(cfg.eng); this.prep(Pan.BMW.eng);
   },
-  bank(id) { id = ENGINES[id].like || id; if (this.loops[id]) return this.loops[id]; const e = ENGINES[id], p = [e.idle]; while (p[p.length - 1] * 1.42 < e.red) p.push(p[p.length - 1] * 1.42); p.push(e.red); return this.loops[id] = p.map(r => ({ r, on: this.synth(id, r, 1), off: this.synth(id, r, 0) })); },
+  done(id) { const F = this.wait[id] || []; delete this.wait[id]; for (const f of F) f(); },
+  // f rusza, gdy silnik jest policzony: od razu albo po chwili. Bez wątku (stara przeglądarka) liczy się na miejscu, jak dawniej
+  prep(id, f) { id = this.base(id); if (this.loops[id] || this.raw[id] || !this.wk) { if (f) f(); return; } if (!this.wait[id]) { const e = ENGINES[id]; this.wait[id] = []; this.wk.postMessage({ id, e: { cyl: e.cyl, diesel: e.diesel, snd: e.snd }, p: this.rpms(e), sr: this.SR }); } if (f) this.wait[id].push(f); },
+  bank(id) { id = this.base(id); if (this.loops[id]) return this.loops[id]; const P = this.raw[id] || this.calc(id), B = x => { const b = this.ac.createBuffer(1, x.length, this.SR); b.getChannelData(0).set(x); return b; }; delete this.raw[id]; return this.loops[id] = P.map(l => ({ r: l.r, on: B(l.on), off: B(l.off) })); },
+  // silnik gracza i silnik kolegi; ok = czy dźwięk jest jeszcze potrzebny, gdy już się policzy
+  own(id, ok = () => playing) { if (voice) this.kill(voice); voice = null; const n = this.on = {}; this.prep(id, () => { if (this.on === n && ok()) voice = this.voice(id); }); },
+  far(o) { this.prep(o.cfg.eng, () => { if (!o.v && playing && this.ac && [...others.values()].includes(o)) o.v = this.voice(o.cfg.eng, true); }); },
   src(buf, loop = true) { const s = this.ac.createBufferSource(); s.buffer = buf; s.loop = loop; return s; },
   voice(id, remote) {
     const a = this.ac, B = this.bank(id), v = { id, remote, n: [], e: ENGINES[id], lt: 0 }, bus = v.bus = a.createGain(), lp = v.lp = a.createBiquadFilter(), bass = v.bass = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 9000; bass.type = 'lowshelf'; bass.frequency.value = 160; bass.gain.value = 0; bus.connect(lp).connect(bass);
