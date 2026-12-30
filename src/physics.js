@@ -145,7 +145,9 @@ class Car {
   // przebicie zaspy: zabiera trochę prędkości, ale nie zatrzymuje
   plow() { const v = World.plow(this); if (v) { const k = 1 - Math.min(.07 * v / Math.max(this.speed, 4) * 2.2, .22); this.vx *= k; this.vz *= k; } return this.plowed = v; }
   circlesW() { const S = this.spec, c = Math.cos(this.yaw), s = Math.sin(this.yaw), l = S.wb / 2 + S.front - S.w, l2 = -(S.wb / 2 + S.rear - S.w); return [l, (l + l2) / 2 + .7, (l + l2) / 2 - .7, l2].map(p => [this.x + p * c, this.z - p * s]); }
-  collide() { const r = this.spec.w; for (const [x, z] of this.circlesW()) { const h = World.hit(x, z, r); if (h) this.impulse(x - h.nx * r, z - h.nz * r, h.nx, h.nz, h.depth, .22); } }
+  collide() { const r = this.spec.w; for (const [x, z] of this.circlesW()) { const h = World.hit(x, z, r); if (!h) continue; if (!h.soft) { this.impulse(x - h.nx * r, z - h.nz * r, h.nx, h.nz, h.depth, .22); continue; }
+    // miękka ściana (wiata): zatrzymuje i odsuwa, ale nie niszczy, nie przewraca i nie odbija
+    const f = this.hitForce, X = this.hitX, Z = this.hitZ, k = this.canRoll; this.canRoll = false; this.impulse(x - h.nx * r, z - h.nz * r, h.nx, h.nz, h.depth, .02); this.hitForce = f; this.hitX = X; this.hitZ = Z; this.canRoll = k; } }
   // zderzenie z autem kolegi: sprawdzane też po drodze między klatkami, żeby nic nie przeleciało na wylot
   touchCar(o) { const A = this.circlesW(), B = o.circlesW(), R = this.spec.w + o.spec.w; let h = null; for (const a of A) for (const b of B) { const dx = a[0] - b[0], dz = a[1] - b[1], d = Math.hypot(dx, dz); if (d < R && d > .01 && (!h || d < h.d)) h = { d, R, a, nx: dx / d, nz: dz / d }; } return h; }
   // soft = kolega już przysłał siłę tego uderzenia, więc tylko rozsuwamy blachy. Zwraca impuls dla drugiego auta.

@@ -15,7 +15,8 @@ Static site on GitHub Pages: plain JavaScript and three.js, no bundler, no packa
 | `src/audio.js` | synthesized sound |
 | `src/cop.js`, `src/cop-model.js` | police: three cars, each on its own loop over every main road (position depends only on the clock), chase, fines; car models |
 | `src/fuel.js` | fuel tank, consumption, petrol station, reserve warning and route, restart service |
-| `src/story.js` | missions: marker, goal navigation, cutscene player, jointed figures, money |
+| `src/story.js` | missions: marker, goal navigation, cutscene player (beats may ask a question with two answers or run timed events), jointed figures, money |
+| `src/kurier.js` | two courier jobs with a random house as the goal: Young Pawel at Delikatesy (scene, 5000 zl, twice a calendar day) and the carport (question box, 300 zl, no limit); sculpted heads, dogs, carport, clothes rack |
 | `src/misje.js` | mission content only: places, cast, dialogue, shots. Add new missions here |
 | `vendor/` | three.js bundle and assets packed as scripts (about 32 MB compressed) |
 
