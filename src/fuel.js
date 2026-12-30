@@ -54,10 +54,10 @@ const Fuel = {
   // koniec lania: płaci się dokładnie za to, co wpadło do baku, także gdy ktoś odjedzie w połowie
   stop() {
     const p = this.pour; if (!p) return; this.pour = null; this.done = true; const c = this.cost(p.got), free = !this.used; if (c < .01) return; this.used = 1; if (this.f > 0 && me.dead && this.dry) { this.dry = false; me.start(); } this.save();
-    if (free) { Story.gain(this.BONUS); const t = `Na zimowe upierdalania od Chmielnickiego Szejka: +${zl(this.BONUS)}`; UI.toast(t + `. Waha gratis, ${litr(p.got)}.`, 9000); UI.log(t, true); } else { Story.gain(-c); UI.toast(`Zatankowane ${litr(p.got)}, płacisz ${zl(c)}. Na koncie: ${zl(Story.cash)}.`, 5000); } if (Snd.ac) Snd.gong(); this.hud();
+    if (free) { Story.gain(this.BONUS); const t = `Na zimowe upierdalania od Chmielnickiego Szejka: +${zl(this.BONUS)}`; UI.toast(t + `. Waha gratis, ${litr(p.got)}.`, 9000); UI.note(t); } else { Story.gain(-c); UI.toast(`Zatankowane ${litr(p.got)}, płacisz ${zl(c)}. Na koncie: ${zl(Story.cash)}.`, 5000); } if (Snd.ac) Snd.gong(); this.hud();
   },
   // restart albo laweta na rezerwie: auto wraca z pełnym bakiem, a rachunek to usługa plus brakujące litry
-  service() { if (this.f > this.RES) return; this.pour = null; if (this.open) this.close(); const l = this.TANK - this.f, w = this.cost(l), c = r2(this.SERVICE + w); this.f = this.TANK; this.dry = false; this.save(); Story.gain(-c); const t = `Za usługę należy się ${zl(this.SERVICE)} plus waha: ${litr(l)} po 5,19 to ${zl(w)}. Razem ${zl(c)}.`; UI.toast(t, 9000); UI.log(t, true); this.hud(); },
+  service() { if (this.f > this.RES) return; this.pour = null; if (this.open) this.close(); const l = this.TANK - this.f, w = this.cost(l), c = r2(this.SERVICE + w); this.f = this.TANK; this.dry = false; this.save(); Story.gain(-c); const t = `Za usługę należy się ${zl(this.SERVICE)} plus waha: ${litr(l)} po 5,19 to ${zl(w)}. Razem ${zl(c)}.`; UI.toast(t, 9000); UI.note(t); this.hud(); },
   goal() { return this.low && Gps.to === null ? Gps.path ? 'Stacja paliw, ' + Gps.km(this.len) : 'Zielone kółko' : ''; },
   // licznik pod paskami stanu auta i wody
   hud() {

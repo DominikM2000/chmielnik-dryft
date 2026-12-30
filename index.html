@@ -100,12 +100,12 @@ const LOAD = { p: 0, set(p, t) { this.p = Math.max(this.p, Math.min(p, 100)); do
   const tel = /[?&]touch\b/.test(location.search) || (matchMedia('(hover: none) and (pointer: coarse)').matches && navigator.maxTouchPoints > 0);
   const big = [['three.bundle',797218],['map',6831828],['extra',169833],['plac',8333],['orto',962376], ...(tel ? [['tel-assets',3390308],['tel-cars',6655286],['tel-trees',5749634]] : [['assets',17211559],['cars',8753893],['trees',15471057],['assets2',1608390]])];
   const code = [
-    'src/touch.js?v=50', 'src/world.js?v=50', 'src/extras.js?v=50', 'src/gfx.js?v=50', 'src/physics.js?v=50', 'src/car-model.js?v=50', 'src/audio.js?v=50', 'src/net.js?v=50',
-    'src/voice.js?v=50', 'src/gps.js?v=50', 'src/board.js?v=50', 'src/cop-model.js?v=50', 'src/small-cars.js?v=50', 'src/cop.js?v=50', 'src/story.js?v=50', 'src/fuel.js?v=50',
-    'src/kurier.js?v=50', 'src/postac.js?v=50', 'src/poziom.js?v=50', 'src/garaz.js?v=50', 'src/poradnik.js?v=50', 'src/misje.js?v=50', 'src/ognisko.js?v=50', 'src/wyzwania.js?v=50',
-    'src/styl.js?v=50', 'src/admin.js?v=50', 'src/konto.js?v=50', 'src/main.js?v=50', 'src/ui.js?v=50'
+    'src/touch.js?v=51', 'src/world.js?v=51', 'src/extras.js?v=51', 'src/gfx.js?v=51', 'src/physics.js?v=51', 'src/car-model.js?v=51', 'src/audio.js?v=51', 'src/net.js?v=51',
+    'src/voice.js?v=51', 'src/gps.js?v=51', 'src/board.js?v=51', 'src/cop-model.js?v=51', 'src/small-cars.js?v=51', 'src/cop.js?v=51', 'src/story.js?v=51', 'src/fuel.js?v=51',
+    'src/kurier.js?v=51', 'src/postac.js?v=51', 'src/poziom.js?v=51', 'src/garaz.js?v=51', 'src/poradnik.js?v=51', 'src/misje.js?v=51', 'src/ognisko.js?v=51', 'src/wyzwania.js?v=51',
+    'src/styl.js?v=51', 'src/admin.js?v=51', 'src/konto.js?v=51', 'src/main.js?v=51', 'src/ui.js?v=51'
   ];
-  const url = n => 'vendor/' + n + '.js?v=50', all = big.reduce((a, b) => a + b[1], 0), got = big.map(() => 0), say = () => LOAD.set(60 * got.reduce((a, b) => a + b, 0) / all, 'Pobieranie gry'), nap = ms => new Promise(r => setTimeout(r, ms));
+  const url = n => 'vendor/' + n + '.js?v=51', all = big.reduce((a, b) => a + b[1], 0), got = big.map(() => 0), say = () => LOAD.set(60 * got.reduce((a, b) => a + b, 0) / all, 'Pobieranie gry'), nap = ms => new Promise(r => setTimeout(r, ms));
   const tag = src => new Promise((ok, no) => { const s = document.createElement('script'); s.async = false; s.src = src; s.onload = ok; s.onerror = () => no(Error('brak pliku ' + src)); document.body.append(s); });
   const get = async (n, i) => { for (let k = 0; ; k++) try { got[i] = 0; const r = await fetch(url(n)); if (!r.ok) throw Error(n + ' ' + r.status); const rd = r.body.getReader(), parts = []; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got[i] = Math.min(got[i] + value.length, big[i][1]); say(); } got[i] = big[i][1]; say(); return URL.createObjectURL(new Blob(parts, { type: 'text/javascript' })); } catch (e) { if (k > 2) throw e; await nap(800 * (k + 1)); } };
   say(); for (const c of code) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = c; document.head.append(l); }

@@ -14,3 +14,7 @@ Agent: sebastian. Branch: `agent/sebastian/wyzwania`.
 
 ## Not tested
 A real phone: the frame-rate keeper was tested with simulated frame rates only. A full spin was not achieved in the real physics (synthetic angles only); a 180 needs the steering assist off.
+
+## v51: phone picture and frame rate
+Sebastian's phone reported "too many pixels" on v50 and the owner found the v50 picture too poor. The keeper now has two modes (menu "Ostrość obrazu"). "Ładny obraz" (default): bloom and snow always stay, sharpness never below 1.2 as in v49, so a weak chip may stay under 60. "Więcej FPS": sharpness down to 0.8 and shorter view. Levels: 1 shadows every other frame, 2 lower screen density, 3 2x MSAA, 4-5 shorter view. Phone scene target is R11G11B10 (fallback: half float). Tried and rejected: drawing the ground last or front to back (no gain).
+Phones show level-up, fuel and garage messages only in the toast (`UI.note`), not also in the log.
