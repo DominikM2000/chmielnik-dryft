@@ -8,15 +8,16 @@ const TIMES = { night: { n: 'Noc', hdr: 'night', bg: .085, env: .24, fog: 0x1417
 let R, scene, cam, comp, bloom, grade, tex, me, model, voice, playing = false, others = new Map(), camMode = 0, state = {}, ghost = 0, envs = {}, down = {}, acts = {}, rope = null, score = { total: 0, cur: 0, mult: 1, hold: 0, best: +store('best') || 0 };
 
 async function boot() {
-  const step = (t, p) => { $('ltxt').textContent = t; $('lbar').style.width = p + '%'; return new Promise(r => setTimeout(r, 30)); };
+  const step = (t, p) => { LOAD.set(60 + p * .4, t); // pierwsze 60% to pobieranie plików (index.html)
+    return new Promise(r => setTimeout(r, 30)); };
   Gfx.lean(); R = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); R.setPixelRatio(cfg.q > 1 ? clamp(devicePixelRatio * 1.2, 1.2, 1.75) : Math.min(devicePixelRatio, TOUCH ? (cfg.q ? 2 : 2.2) : cfg.q ? 1.5 : 1)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.ACESFilmicToneMapping; document.body.prepend(R.domElement); scene = new T.Scene(); cam = new T.PerspectiveCamera(70, 1, .05, 3000);
   await step('Tekstury i niebo', 8); tex = {}; const tl = new T.TextureLoader(); await Promise.all(['snowD', 'snowN', 'asD', 'asN', 'rustD'].map(k => tl.loadAsync(ASSETS[k]).then(t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = TOUCH ? 4 : 8; if (k.endsWith('D')) t.colorSpace = T.SRGBColorSpace; tex[k] = t; }))); await Gfx.load(tex); await step('Drzewa', 12); await Gfx.trees();
-  const pm = new T.PMREMGenerator(R), hl = new T.RGBELoader(); for (const k of ['night', 'dusk', 'day']) { const b = Uint8Array.from(atob(ASSETS[k].split(',')[1]), c => c.charCodeAt(0)), d = hl.parse(b.buffer), D = Gfx.skyFill(d, k), t = new T.DataTexture(D, d.width, d.width / 2, T.RGBAFormat, d.type); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.flipY = true; t.needsUpdate = true; envs[k] = { sky: t, env: pm.fromEquirectangular(t).texture }; }
-  let i = 0; for (const k in CARS) { await step('Modele aut: ' + CARS[k].name, 18 + 12 * i++); await CarModel.load(k); }
+  const pm = new T.PMREMGenerator(R), hl = new T.RGBELoader(); for (const k of ['night', 'dusk', 'day']) { const d = ASSETS[k].startsWith('data:image') ? await Gfx.sky8(ASSETS[k], k) : hl.parse(Uint8Array.from(atob(ASSETS[k].split(',')[1]), c => c.charCodeAt(0)).buffer), D = Gfx.skyFill(d, k), t = new T.DataTexture(D, d.width, d.width / 2, T.RGBAFormat, d.type); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.flipY = true; t.needsUpdate = true; envs[k] = { sky: t, env: pm.fromEquirectangular(t).texture }; }
+  let i = 0; for (const k in CARS) { await step('Modele aut: ' + CARS[k].name, 25 + 28 * i++ / Object.keys(CARS).length); await CarModel.load(k); }
   await step('Drogi całej gminy', 55); World.initRoad(); Gps.init(); await step('Domy, latarnie, kościoły', 62); scene.add(World.build(tex, cfg.q ? 1 : .45));
   if (TOUCH) { for (const t of [...World.btiles, ...World.fars]) Gfx.free(t.g); World.group.traverse(o => { for (const m of [].concat(o.material || [])) (m.defines ||= {}).NOPT = 1; }); World.groundMat.defines.NOPT = World.farMat.defines.NOPT = 1; R.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); setTimeout(() => location.reload(), 300); }); }
   const P = World.parks[0]; let sx = 0, sz = 0; P.forEach(p => { sx += p[0] / P.length; sz += p[1] / P.length; }); World.spawn = { x: sx, z: sz }; FX.init(); setupLights(); setupPost(); applyTime();
-  await step('Śnieg i las', 75); for (let q = 0; q < 14; q++) { World.stream(sx, sz, 14); if (q % 4 === 3) await step('Śnieg i las', 75 + q); } await step('Rozgrzewka grafiki', 92); spawnMe(); Cop.init(); Story.init(); Foot.init(); Lvl.init(); Fuel.init(); Paka.init(); addEventListener('resize', size); resize(); const later = await warm(k => { $('ltxt').textContent = 'Rozgrzewka grafiki ' + Math.round(k * 100) + '%'; });
+  await step('Śnieg i las', 75); for (let q = 0; q < 14; q++) { World.stream(sx, sz, 14); if (q % 4 === 3) await step('Śnieg i las', 75 + q * .7); } await step('Rozgrzewka grafiki', 85); spawnMe(); Cop.init(); Story.init(); Foot.init(); Lvl.init(); Fuel.init(); Paka.init(); addEventListener('resize', size); resize(); const later = await warm(k => LOAD.set(60 + (85 + 14 * k) * .4));
   if (TOUCH) { window.ASSETS = window.ASSETS2 = window.TREES = window.CARGLB = window.ORTO = null; for (const s of [...document.scripts]) s.remove(); }
   for (const r of RANKS) r.init(); UI.init(); Guide.init(); Chal.init(); Konto.init(); Touch.init(); Voice.init(); loop(performance.now()); await step('Gotowe', 100); $('load').hidden = true; $('menu').hidden = false; for (const n of ['touchend', 'click', 'pointerup', 'keydown']) addEventListener(n, () => Snd.wake(), true); for (const n of ['pageshow', 'focus']) addEventListener(n, () => Snd.wake()); { let t = 0; setInterval(() => { if (document.hidden || !playing || !Snd.ac) { t = 0; return; } Snd.wake(); if (Snd.ac.state === 'running') t = 0; else if (++t === 2) UI.toast('Dotknij ekranu, żeby włączyć dźwięk.', 5000); }, 1500); } UI.resume(); const m = location.hash.match(/^#([A-Z0-9]{5})$/i); if (m) $('code').value = m[1].toUpperCase(); if (TOUCH) await rafCap(); R.setAnimationLoop(loop); window.READY = true; later?.();
 }
@@ -26,17 +27,25 @@ let par = true; // czy przeglądarka kompiluje shadery równolegle (Chrome, Edge
 async function warm(say) {
   const rest = () => new Promise(r => setTimeout(r, 0)), P = R.info.programs; let from = 0, top = 0;
   const submit = o => { const old = R.getRenderTarget(); R.setRenderTarget(comp.renderTarget1); try { return par ? R.compileAsync(o, cam, scene) : R.compile(o, cam, scene); } finally { R.setRenderTarget(old); } };
+  const one = root => { const S = new Set(), L = []; root.traverse(o => { for (const m of [].concat(o.material || [])) { const k = m.uuid + !!o.isInstancedMesh; if (!S.has(k)) { S.add(k); L.push(o); } } }); return L; };
   // bez kompilacji równoległej (Firefox): po jednym materiale, z oddechem dla strony; go() mówi, czy można dalej
   const make = async (root, go) => {
-    if (par) { try { await submit(root); } catch (e) { console.warn(e); } return; }
-    const S = new Set(), L = []; root.traverse(o => { for (const m of [].concat(o.material || [])) { const k = m.uuid + !!o.isInstancedMesh; if (!S.has(k)) { S.add(k); L.push(o); } } });
+    const L = one(root);
     for (let i = 0; i < L.length; i++) { while (go && !go()) await new Promise(r => setTimeout(r, 500)); const n = P.length; submit(L[i]); if (P.length === n) continue; for (const p of P.slice(n)) p.getUniforms(); if (!go) say(top = Math.max(top, from + (from ? .4 : .6) * i / L.length)); await rest(); }
   };
-  const car = async (m, go) => { for (const g of par ? [true, false] : [false]) { fade(m, g); await make(m.root, go); } };
-  const tag = new T.Sprite(tagMat(tex.snowD)); // własne auto na końcu, bo odbicia (probe) zmieniają shader jego lakieru
-  const cops = par ? [] : Cop.units.map(u => u.m.root); scene.remove(model.root, ...cops); await make(scene); if (cops.length) scene.add(...cops); await make(tag); if (cfg.q > 1) for (let i = 0; i < 7; i++) { Gfx.probe(); if (!par) await rest(); } from = .6; await car(model); scene.add(model.root);
+  const tag = new T.Sprite(tagMat(tex.snowD));
+  // kompilacja równoległa: zlecane po jednym materiale, bez czekania na gotowe, więc przeglądarka dzieli to na rdzenie. Procent to liczba
+  // gotowych shaderów, a krótka przerwa po każdych kilku nowych pozwala go narysować
+  if (par) {
+    const W = [], TOT = 150, tell = () => say(top = Math.max(top, P.filter(p => p.isReady()).length / Math.max(P.length, TOT))); let n = P.length;
+    const put = async root => { for (const o of one(root)) { W.push(submit(o).catch(e => console.warn(e))); if (P.length - n > 3) { n = P.length; tell(); await new Promise(r => setTimeout(r, 16)); } } }, two = async m => { for (const g of [true, false]) { fade(m, g); await put(m.root); } }, wait = async () => { const t = setInterval(tell, 100); await Promise.all(W); clearInterval(t); };
+    scene.remove(model.root); await put(scene); await put(tag); if (cfg.q > 1) { await wait(); for (let i = 0; i < 7; i++) Gfx.probe(); } /* odbicia zmieniają shader lakieru własnego auta */ await two(model); scene.add(model.root);
+    const M = []; for (const [i, k] of Object.keys(CARS).entries()) { const m = CarModel.build(vet({ car: k, gruz: i }), { tex, simple: true }); await two(m); M.push(m); } await wait(); M.forEach(disposeModel); return;
+  }
+  const car = async (m, go) => { fade(m, false); await make(m.root, go); };
+  const cops = Cop.units.map(u => u.m.root); scene.remove(model.root, ...cops); await make(scene); scene.add(...cops); await make(tag); if (cfg.q > 1) for (let i = 0; i < 7; i++) { Gfx.probe(); await rest(); } from = .6; await car(model); scene.add(model.root);
   // radiowozy i auta kolegów: od razu albo w tle, gdy gracz jest w menu
-  const others = async go => { if (!par) await car(Cop.units[0].m, go); for (const [i, k] of Object.keys(CARS).entries()) { const m = CarModel.build(vet({ car: k, gruz: i }), { tex, simple: true }); await car(m, go); disposeModel(m); } }; if (par) await others(); else return () => { let t = performance.now(); for (const n of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(n, () => { t = performance.now(); }, { passive: true, capture: true }); return others(() => !playing && performance.now() - t > 2000); };
+  const others = async go => { await car(Cop.units[0].m, go); for (const [i, k] of Object.keys(CARS).entries()) { const m = CarModel.build(vet({ car: k, gruz: i }), { tex, simple: true }); await car(m, go); disposeModel(m); } }; return () => { let t = performance.now(); for (const n of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(n, () => { t = performance.now(); }, { passive: true, capture: true }); return others(() => !playing && performance.now() - t > 2000); };
 }
 function spawnPos(slot = 0) { const s = World.spawn, P = World.parks[0]; for (let k = 0; k < 40; k++) { const a = (slot + k) % 12, x = s.x + (a % 3 - 1) * 5.5, z = s.z + ((a / 3 | 0) - 1.5) * 9; if (World.polyD(P, x, z) < -2.5) return { x, z, yaw: Math.PI / 2 * -1 }; } return { ...s, yaw: 0 }; }
 function spawnMe() { me = new Car(cfg); const p = spawnPos(state.slot || 0); me.place(p.x, p.z, p.yaw); ghost = 5; rebuild(); }

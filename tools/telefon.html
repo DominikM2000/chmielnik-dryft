@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>paczka na telefon</title>
+<script src="../vendor/three.bundle.js"></script><script src="../vendor/assets.js"></script><script src="../vendor/assets2.js"></script><script src="../vendor/trees.js"></script><script src="../vendor/cars.js"></script>
+<script>
+const load = async s => { const i = new Image(); i.src = s; await i.decode(); return i; };
+const pic = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; f(g); return c; };
+const webp = (c, q) => { const s = c.toDataURL('image/webp', q); if (!s.startsWith('data:image/webp')) throw Error('no webp encoder'); return s; };
+const small = async (s, w, h, q) => { const i = await load(s); return webp(pic(w || i.naturalWidth, h || i.naturalHeight, g => g.drawImage(i, 0, 0, w || i.naturalWidth, h || i.naturalHeight)), q); };
+// Skies: the game clamps them to MX anyway and paints the ground half itself, so the upper half as gamma-encoded 8 bits is enough
+async function assets() {
+  const MX = { day: 7, dusk: 7, night: 2.2 }, F = THREE.DataUtils.fromHalfFloat, hl = new THREE.RGBELoader(), A = {}, B = {};
+  for (const k in ASSETS) if (!MX[k]) { const s = await small(ASSETS[k], 0, 0, k.endsWith('N') ? .9 : .86); A[k] = s.length < ASSETS[k].length ? s : ASSETS[k]; }
+  for (const k in MX) { const d = hl.parse(Uint8Array.from(atob(ASSETS[k].split(',')[1]), c => c.charCodeAt(0)).buffer), W = d.width, H = W / 4; A[k] = webp(pic(W, H, g => { const m = g.createImageData(W, H); for (let i = 0; i < W * H * 4; i++) m.data[i] = i % 4 === 3 ? 255 : Math.round(255 * Math.min(F(d.data[i]) / MX[k], 1) ** (1 / 2.2)); g.putImageData(m, 0, 0); }), .94); }
+  for (const k in ASSETS2) { const s = await small(ASSETS2[k], 0, 0, k.endsWith('N') ? .9 : .86); B[k] = s.length < ASSETS2[k].length ? s : ASSETS2[k]; }
+  return 'window.ASSETS=' + JSON.stringify(A) + ';window.ASSETS2=' + JSON.stringify(B) + ';';
+}
+// Trees: phones always use half size (Gfx.trees)
+async function trees() { const o = {}; for (const k in TREES) o[k] = { ...TREES[k], c: await small(TREES[k].c, 768, 1536, .84), a: await small(TREES[k].a, 768, 1536, .84), n: await small(TREES[k].n, 384, 768, .88) }; return 'window.TREES=' + JSON.stringify(o) + ';'; }
+// Cars: same geometry, only big opaque pictures inside the GLB are re-encoded
+async function glb(b64) {
+  const b = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = new DataView(b.buffer), L = v.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + L))), bin = b.subarray(28 + L), rep = new Map();
+  for (const im of j.images || []) { const w = j.bufferViews[im.bufferView]; if (w.byteLength < 40000) continue; const src = new Blob([bin.subarray(w.byteOffset || 0, (w.byteOffset || 0) + w.byteLength)], { type: im.mimeType }), u = URL.createObjectURL(src), i = await load(u), c = pic(i.naturalWidth, i.naturalHeight, g => g.drawImage(i, 0, 0)), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let op = true; for (let k = 3; k < d.length; k += 4) if (d[k] < 255) { op = false; break; } if (!op) continue; const n = Uint8Array.from(atob(webp(c, .9).split(',')[1]), c => c.charCodeAt(0)); if (n.length < w.byteLength) { rep.set(im.bufferView, n); im.mimeType = 'image/webp'; } }
+  const parts = []; let at = 0; j.bufferViews.forEach((w, i) => { const e = w.extensions?.EXT_meshopt_compression, t = e || w; if ((t.buffer || 0) !== 0) return; const d = rep.get(i) || bin.subarray(t.byteOffset || 0, (t.byteOffset || 0) + t.byteLength); t.byteOffset = at; t.byteLength = d.length; parts.push(d); at += d.length; const pad = -at & 3; if (pad) { parts.push(new Uint8Array(pad)); at += pad; } }); j.buffers[0].byteLength = at;
+  let J = new TextEncoder().encode(JSON.stringify(j)); const p = -J.length & 3, out = new Uint8Array(28 + J.length + p + at), o = new DataView(out.buffer); o.setUint32(0, 0x46546C67, true); o.setUint32(4, 2, true); o.setUint32(8, out.length, true); o.setUint32(12, J.length + p, true); o.setUint32(16, 0x4E4F534A, true); out.set(J, 20); out.fill(32, 20 + J.length, 20 + J.length + p); o.setUint32(20 + J.length + p, at, true); o.setUint32(24 + J.length + p, 0x004E4942, true); let q = 28 + J.length + p; for (const d of parts) { out.set(d, q); q += d.length; }
+  let s = ''; for (let i = 0; i < out.length; i += 32768) s += String.fromCharCode(...out.subarray(i, i + 32768)); return btoa(s);
+}
+async function cars() { const o = {}; for (const k in CARGLB) o[k] = await glb(CARGLB[k]); return 'window.CARGLB=' + JSON.stringify(o) + ';'; }
+window.READY = 1;
+</script>

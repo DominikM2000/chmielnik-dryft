@@ -1,0 +1,13 @@
+// Loading: percent counter from the first moment, never backwards; right files for the device; phone copies complete. Usage: node tests/ladowanie.mjs [touch]
+import fs from 'node:fs'; import path from 'node:path'; import { ROOT, client, serve } from './lib.mjs';
+const touch = process.argv.includes('touch'), site = await serve(); let bad = 0; const ok = (c, t) => { console.log((c ? 'PASS ' : 'FAIL ') + t); if (!c) bad++; }, lim = setTimeout(() => { console.log('FAIL time limit'); process.exit(1); }, 80000);
+const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), wrong = [...html.matchAll(/\['([\w.-]+)',(\d+)\]/g)].filter(m => Math.abs(fs.statSync(path.join(ROOT, 'vendor', m[1] + '.js')).size - m[2]) > m[2] * .02).map(m => m[1]); ok(!wrong.length, 'file sizes in index.html are right ' + wrong);
+const vs = new Set([...html.matchAll(/\?v=(\d+)/g)].map(m => m[1])); ok(vs.size === 1 && /net\.js\?v=\d+/.test(html), 'one version number, readable by older clients: ' + [...vs]);
+const A = await client(site.url, { touch, init: `window.ST=[];new MutationObserver(()=>{const e=document.getElementById('ltxt');if(e&&(!ST.length||ST.at(-1)[0]!==e.textContent))ST.push([e.textContent,Math.round(performance.now())])}).observe(document,{subtree:true,childList:true,characterData:true})` });
+try {
+  const S = await A.run('return ST'), P = S.map(s => +(s[0].match(/(\d+)%$/) || [])[1]); ok(P.every(p => p >= 0), 'every message has a percent'); ok(P.every((p, i) => !i || p >= P[i - 1]) && P[0] < 5 && P.at(-1) === 100, `grows from ${P[0]} to ${P.at(-1)}, ${new Set(P).size} different values`); ok(new Set(P).size > 30, 'moves in small steps');
+  let gap = [0]; for (let i = 1; i < S.length; i++) if (S[i][1] - S[i - 1][1] > gap[0]) gap = [S[i][1] - S[i - 1][1], S[i - 1][0]]; const st = {}; for (const [t, m] of S) st[t.replace(/ \d+%$/, '').replace(/:.*/, '')] = m; console.log('INFO last moment of each stage, ms', JSON.stringify(st), 'longest still', gap.join(' ms at '));
+  const F = await A.run('return performance.getEntriesByType("resource").map(r=>r.name.split("/").pop().split("?")[0])'); ok(F.includes('tel-trees.js') === touch && F.includes('trees.js') === !touch, touch ? 'phone downloads the light files' : 'computer downloads the full files');
+  ok(await A.run('return Object.keys(envs).length===3&&Object.values(envs).every(e=>e.sky&&e.env)&&["snowD","snowN","asD","asN","rustD"].every(k=>tex[k])&&Gfx.trC&&Object.keys(Gfx.trK).length===8'), 'skies, textures and trees are ready'); ok(await A.run('UI.play();return playing'), 'the game starts'); ok(!A.errors.length, 'no page errors ' + A.errors.join('\n'));
+} finally { clearTimeout(lim); await A.close(); site.close(); }
+process.exitCode = bad ? 1 : 0;
