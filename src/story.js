@@ -50,7 +50,7 @@ const Story = {
   // licznik dolicza kwotę na oczach gracza, a pod spodem wyskakuje, ile wpadło albo ubyło (mandat, waha)
   gain(n) { n = r2(n); this.cash = clamp(r2(this.cash + n), -1e9, 1e9); this.save(); Rich.mine(this.cash); const e = this.kh.lastChild; e.textContent = (n < 0 ? '−' : '+') + zl(Math.abs(n)); e.classList.toggle('minus', n < 0); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
   // stawki: tyle punktów driftu za 1 zł, najwięcej zł za jeden drift (żeby bączki na parkingu nie robiły milionera), zł za zgubienie policji
-  PTS: 100, MAXD: 500, ESC: 500, drift(q) { this.earn(Math.min(this.MAXD, Math.floor(q / this.PTS))); },
+  PTS: 100, MAXD: 500, ESC: 500, drift(q) { Lvl.drift(q); this.earn(Math.floor(Math.min(this.MAXD, Math.floor(q / this.PTS)) * (1 + Lvl.um(0)))); },
   earn(n) { if (n > 0) this.gain(n); },
   pay(n, t) { this.gain(n); UI.toast(`${t} +${n.toLocaleString('pl')} zł`, 6000); },
   // układ scenki: środek i kierunek z misje.js; [w przód, w prawo] → świat

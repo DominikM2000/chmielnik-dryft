@@ -31,6 +31,7 @@ node tests/warmup.mjs          # czy shadery powstają za ekranem ładowania
 node tests/warmup.mjs touch    # to samo w trybie dotykowym
 node tests/missions.mjs        # misje: scenki, wypłata, kasa po odświeżeniu (też z: touch)
 node tests/postac.mjs          # postać: kreator, wysiadanie, chodzenie (też z: touch)
+node tests/poziom.mjs          # poziomy: XP, nagrody, umiejętności, części (też z: touch)
 node tests/konto.mjs           # konta: zakładanie, logowanie, dwa urządzenia (też z: touch)
 node tests/measure-join.mjs 5  # czas dołączania przez prawdziwe publiczne serwery
 ```

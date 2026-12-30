@@ -59,7 +59,7 @@ class Car {
     }
     if (this.gear === 0) this.shiftT = Math.max(this.shiftT, 0);
     this.shiftT -= dt; this.thr += clamp(thr - this.thr, -dt * 12, dt * 9); this.brk = brk; this.hbk = inp.hb;
-    const mu0 = env.mu * TYRES[this.cfg.tyre].g * (env.mu > .7 && this.cfg.tyre === 'stud' ? .62 : 1);
+    const mu0 = env.mu * (this.mod ? this.mod.mu : 1) * TYRES[this.cfg.tyre].g * (env.mu > .7 && this.cfg.tyre === 'stud' ? .62 : 1);
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
     this.mus = this.wp.map(([px, pz], i) => {
       const lx = px + this.cgx, wx = this.x + lx * c + pz * s, wz = this.z - lx * s + pz * c, o = World.info(wx, wz, this.sinfo[i]); o.x = wx; o.z = wz; this.wy[i] = World.ground(wx, wz, {});
@@ -75,7 +75,7 @@ class Car {
     // silnik
     const rpm = this.rpm; if (rpm > e.red) { if (this.cut <= 0) this.limHits++; this.cut = .055; } this.cut -= dt; let thr = this.cut > 0 || this.shiftT > 0 || this.dead ? 0 : this.thr; const H = inp.help || 0, bt = Math.atan2(w, Math.max(Math.abs(u), 2)); if (inp.hb > .3 || inp.clutch > .3) this.kick = 1.6; else this.kick = Math.max(0, (this.kick || 0) - dt); if (H && G0(this)) { const want = Math.max(sstep(.12, .35, Math.abs(bt)), this.kick > 0 ? 1 : 0, u < 7 ? sstep(.6, 1, Math.abs(inp.steer)) : 0), al = lerp(2.2 + Math.abs(u) * .1, 8.6, want), sl = Math.abs((this.w[2] + this.w[3]) / 2 * TR) - Math.abs(u); thr *= lerp(1, clamp(1 - (sl - al) / 4, .15, 1), H); } if (this.limp) thr = rpm > 3200 ? 0 : thr * .5; if (this.hp < 85) { const q = this.wear; thr *= 1 - .85 * q; if (this.hp < 50) { if (this.mis > 0) { this.mis -= dt; thr = 0; } else if (Math.random() < dt * (50 - this.hp) * .16) this.mis = .05 + Math.random() * .12; } }
     if (e.turbo) { const tg = thr * sstep(1300, 3200, rpm); this.boost += (tg - this.boost) * dt * (tg > this.boost ? e.spool : 7); }
-    const bf = e.turbo ? .5 + .5 * this.boost : 1; let Te = this.torqueAt(rpm) * bf * thr - (14 + rpm * .0075) * (1 - thr * .7); if (this.dead) Te = -40 - rpm * .02; else if (rpm < e.idle) Te += Math.min((e.idle - rpm) * .6, inp.autoCl || this.auto ? 400 : 75); 
+    const bf = e.turbo ? .5 + .5 * this.boost : 1; let Te = this.torqueAt(rpm) * (this.mod ? this.mod.tq : 1) * bf * thr - (14 + rpm * .0075) * (1 - thr * .7); if (this.dead) Te = -40 - rpm * .02; else if (rpm < e.idle) Te += Math.min((e.idle - rpm) * .6, inp.autoCl || this.auto ? 400 : 75); 
     // sprzęgło + skrzynia
     const G = GEARS[this.gear] * this.final; let cl = this.shiftT > 0 || this.gear === 0 ? 0 : 1 - Math.max(inp.clutch, inp.autoCl ? clamp(this.hbk * 2.5, 0, 1) : 0); if (cl && (this.auto || inp.autoCl)) { const gr = Math.abs((this.w[2] + this.w[3]) / 2 * G) * 9.55; if (gr < 1300) cl *= clamp((rpm - e.idle * .97) / 1100, 0, 1) * .8; } this.clutch = cl;
     let Tc = 0; const weld = this.cfg.diff === 'weld', Iw = 1.15;
@@ -89,7 +89,7 @@ class Car {
     let SF = 0, SP = 0, SR = 0; for (let i = 0; i < 4; i++) { F[i] = clamp(F[i], 0, 26000); SF += F[i]; SP += F[i] * this.wp[i][0]; SR -= F[i] * this.wp[i][1]; }
     this.vy += (SF / this.m - g) * dt; this.y += this.vy * dt; this.vp += (SP + this.FX * this.hcg) / this.Ip * dt; this.pitch += this.vp * dt; this.vr += (SR - this.FZ * this.hcg) / this.Ir * dt; this.roll += this.vr * dt; this.pitch = clamp(this.pitch, -.6, .6); this.roll = clamp(this.roll, -.6, .6);
     { const S = this.wyS, q = this.wp, gr = -(S[1] + S[3] - S[0] - S[2]) / 2 / (q[1][1] - q[0][1]); this.airT = SF < 60 ? (this.airT || 0) + dt : 0; this.cf = Math.min(1, SF / (this.m * g)); if (this.canRoll && (Math.abs(this.roll - gr) > .46 || this.airT > .3)) { this.startTumble(); return; } }
-    let FX = 0, FZ = 0, MZ = 0; const brkF = this.brk * 3000, brkR0 = this.brk * 1300;
+    let FX = 0, FZ = 0, MZ = 0; const bk = this.mod ? this.mod.brk : 1, brkF = this.brk * 3000 * bk, brkR0 = this.brk * 1300 * bk;
     const vden = [], fx = [], fk = [];
     for (let i = 0; i < 4; i++) {
       const [px, pz] = this.wp[i], front = i < 2; const N = Math.max(F[i], 20); this.N[i] = N;
@@ -165,13 +165,13 @@ class Car {
   // chłodzenie: pałowanie na odcince grzeje, jazda i wolne obroty chłodzą
   heat(dt) {
     const load = this.dead ? 0 : this.thr * this.rpm / this.eng.red, lim = this.limHits / Math.max(dt, .001); this.limHits = 0; this.limAvg = (this.limAvg || 0) + (Math.min(lim / 14, 1.3) - (this.limAvg || 0)) * Math.min(1, dt * 2.5);
-    const q = load * load * 1.15 + (PIEC ? 0 : this.limAvg * 4.2) + (this.dead ? 0 : .28), cool = (this.temp > 88 ? (this.temp - 88) * .05 + .3 : .04) * (1 + this.speed * .075) * (1 - .55 * this.rad) * (this.dead ? .8 : 1); this.temp = clamp(this.temp + (q - cool) * dt, -5, 140);
+    const q = load * load * 1.15 + (PIEC ? 0 : this.limAvg * 4.2) + (this.dead ? 0 : .28), cool = (this.temp > 88 ? (this.temp - 88) * .05 + .3 : .04) * (1 + this.speed * .075) * (1 - .55 * this.rad) * (this.mod ? this.mod.cool : 1) * (this.dead ? .8 : 1); this.temp = clamp(this.temp + (q - cool) * dt, -5, 140);
     if (this.temp > 122 && !this.dead) { this.hp = Math.max(0, this.hp - dt * .7); this.ruin(); }
     if (this.temp > 122) this.limp = true; if (this.temp < 104) this.limp = false; if (this.temp > 131 && !this.dead) { this.dead = true; this.cooked = true; } if (this.absOn) this.absOn = Math.max(0, this.absOn - dt);
     this.warn = this.temp > 131 || this.cooked ? 3 : this.temp > 122 ? 2 : this.temp > 113 ? 1 : 0; if (PIEC) this.oven(dt);
   }
   // uszkodzenia: siła uderzenia w m/s; przód psuje chłodnicę, bok krzywi zawieszenie
-  damage(f, lx = 2, lz = 0) { if (this.wreck || f < 1.8) return 0; const d = Math.min(Math.pow(f - 1.6, 1.4) * .85, 70); this.hp = Math.max(0, this.hp - d); if (lx > 1) this.rad = Math.min(1, this.rad + d / 60); if (Math.abs(lz) > .3) this.pull = clamp(this.pull - Math.sign(lz) * d / 60, -1, 1); this.pull = clamp(this.pull + (Math.random() - .5) * d / 50, -1, 1); this.ruin(); return d; }
+  damage(f, lx = 2, lz = 0) { if (this.wreck || f < 1.8) return 0; const d = Math.min(Math.pow(f - 1.6, 1.4) * .85, 70) * (this.mod ? this.mod.dmg : 1); this.hp = Math.max(0, this.hp - d); if (lx > 1) this.rad = Math.min(1, this.rad + d / 60); if (Math.abs(lz) > .3) this.pull = clamp(this.pull - Math.sign(lz) * d / 60, -1, 1); this.pull = clamp(this.pull + (Math.random() - .5) * d / 50, -1, 1); this.ruin(); return d; }
   ruin() { if (this.hp <= 0 && !this.wreck) { this.wreck = this.dead = true; this.hp = 0; } }
   // fry 0–1: rośnie tylko od ciągłej jazdy na odcinie. Pierwsze 6 s jest za darmo, w poślizgu grzeje się 3 razy wolniej,
   // po odpuszczeniu stygnie. Przy 1 silnik pada na dobre

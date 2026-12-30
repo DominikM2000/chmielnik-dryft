@@ -6,7 +6,7 @@ const Admin = {
   tap(x, z, k) {
     if (!this.on || !playing || Story.cut) return false; const near = [...others.values()].filter(o => o.buf.length).map(o => [Math.hypot(o.car.x - x, o.car.z - z), o]).sort((a, b) => a[0] - b[0])[0], o = near && near[0] < 16 * k ? near[1] : null; let yaw = me.yaw; if (o) { const c = o.car; yaw = c.yaw; x = c.x - Math.cos(yaw) * 9; z = c.z + Math.sin(yaw) * 9; }
     const r = World.nearestRoad(x, z), d = Math.hypot(r.x - x, r.z - z), free = (a, b) => !World.hit(a, b, 1.8) && !World.inBld(a, b, 1.8); if (!free(x, z) || !o && d < Math.max(20, 10 * k)) { x = r.x; z = r.z; yaw = r.yaw; }
-    Foot.off(); dropRope(); breakDrift(); me.place(x, z, yaw); me.tr = null; ghost = 3; if (!$('map').hidden) UI.map(); UI.toast(o ? 'Teleport do gracza ' + o.cfg.nick + '.' : 'Teleport.', 2000); return true;
+    Foot.off(); dropRope(); breakDrift(); me.place(x, z, yaw); me.tr = null; ghost = 3; if (Paka.job) { Paka.job.tp = 1; Paka.save(); } /* paczka po teleporcie płaci, ale nie daje XP */ if (!$('map').hidden) UI.map(); UI.toast(o ? 'Teleport do gracza ' + o.cfg.nick + '.' : 'Teleport.', 2000); return true;
   },
   hint() { $('maph').hidden = !this.on; },
   // ---------- w ramce konta w menu
