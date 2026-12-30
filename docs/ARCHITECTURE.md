@@ -22,6 +22,7 @@ Static site on GitHub Pages: plain JavaScript and three.js, no bundler, no packa
 | `src/konto.js` | optional player account: menu login, syncing localStorage progress with `server/` |
 | `src/poziom.js` | account level: XP, rewards, skills; friends receive just the level (`lv`) |
 | `src/garaz.js` | `Gar`: start on foot and the first car at the tyre shop, BUŁEK GARAGE (`SPOT`), owned cars, level, upgrades and engines per car (`me.mod` multiplies torque, grip, brakes, cooling and damage of the own car only). `CARS.*.bad` + a `small` engine = front-wheel drive starter car; a big engine turns the same car into rear-wheel drive |
+| `src/ognisko.js` | Mission "Ognisko" (bonfire, bedroom, shirt under the driven wheel). Adds scene fields `look`, `sit`, `live`, `room`, `gaz` (player holds the throttle), `gift` (wardrobe reward) handled in `story.js` |
 | `src/poradnik.js` | `Guide`: tutorial steps for new players; each step is derived from the player's progress, only on/off is stored (`gruz.poradnik`) |
 | `src/admin.js` | admin accounts: teleport by clicking the big map, granting rights by e-mail; the server decides who is an admin (`konta.admin`), but the teleport itself runs in the client, so it is a convenience and not protection against a modified client |
 | `server/` | account server: Cloudflare Worker and D1 schema; `dev.mjs` runs it locally |

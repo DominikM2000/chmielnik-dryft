@@ -34,6 +34,7 @@ node tests/postac.mjs          # postać: kreator, wysiadanie, chodzenie (też z
 node tests/poziom.mjs          # poziomy: XP, nagrody, umiejętności (też z: touch)
 node tests/garaz.mjs           # nowa gra pieszo, pierwsze auto, BUŁEK GARAGE, poziomy i ulepszenia aut (też z: touch)
 node tests/poradnik.mjs        # poradnik dla nowych: wszystkie kroki po kolei (też z: touch)
+node tests/ognisko.mjs         # misja Ognisko: scenki, trzymanie gazu, koszula do szafy (też z: touch)
 node tests/konto.mjs           # konta: zakładanie, logowanie, dwa urządzenia (też z: touch)
 node tests/measure-join.mjs 5  # czas dołączania przez prawdziwe publiczne serwery
 ```
