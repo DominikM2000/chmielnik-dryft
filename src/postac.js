@@ -14,7 +14,7 @@ const Look = {
   get K() { return Object.keys(this.O); }, pack() { return this.K.map(k => cfg[k]); },
   // z sieci, z konta i z pamięci: tylko znane numery
   vet(a) { return this.K.map((k, i) => { const v = Array.isArray(a) ? a[i] : -1; return Number.isInteger(v) && v >= 0 && v < this.O[k][1].length ? v : this.DEF[i]; }); },
-  set(a) { this.vet(a).forEach((v, i) => cfg[this.K[i]] = v); }, dice() { this.set(this.K.map(k => Math.random() * this.O[k][1].length | 0)); },
+  set(a) { this.vet(a).forEach((v, i) => cfg[this.K[i]] = v); }, dice() { this.set(this.K.map(k => { const l = this.O[k][1].map((v, i) => i).filter(i => Szafa.has(k, i)); return l[Math.random() * l.length | 0]; })); },
   // ---------- ludzik z listy numerów
   make(a) {
     const o = {}; this.K.forEach((k, i) => o[k] = this.vet(a)[i]); const c = k => this.O[k][1][o[k]][1], skin = c('pS'), top = c('pT'), hx = v => '#' + v.toString(16).padStart(6, '0'), dim = (v, q) => new T.Color(v).multiplyScalar(q).getHex(), rgba = (v, q) => `rgba(${v >> 16},${v >> 8 & 255},${v & 255},${q})`, hair = c('pK');
@@ -57,11 +57,33 @@ const Look = {
   }
 };
 
+// SZAFA: ubrania gracza i cztery zapisane zestawy, trzymane na koncie. Rzecz to klucz i numer z Look.O, np. 'pJ1' = puchówka.
+// Sklep w przyszłości: nową rzecz dopisz NA KOŃCU listy w Look.O (START zostaje), a po zapłacie wywołaj Szafa.add('pJ', 3)
+const Szafa = {
+  START: { pG: 3, pC: 4, pJ: 3, pT: 8, pP: 5, pD: 4 }, N: 4, m: [], z: [], get K() { return Object.keys(this.START); },
+  has(k, i) { return !(k in this.START) || i < this.START[k] || this.m.includes(k + i); },
+  add(k, i) { if (this.has(k, i) || !Look.O[k][1][i]) return false; this.m = [...this.m, k + i].sort(); this.save(); this.draw(); return true; },
+  // nieznane rzeczy zostają na liście, bo mogły być kupione w nowszej wersji gry
+  clean(d) { const m = Array.isArray(d?.m) ? d.m : [], z = Array.isArray(d?.z) ? d.z : []; return { m: [...new Set(m.filter(q => typeof q === 'string' && /^p[A-Z]\d{1,3}$/.test(q)))].sort().slice(0, 400), z: Array.from({ length: this.N }, (_, i) => Array.isArray(z[i]) && z[i].length === this.K.length && z[i].every(v => Number.isInteger(v) && v >= 0 && v < 1000) ? z[i] : null) }; },
+  pack() { return { m: [...this.m], z: [...this.z] }; }, load() { Object.assign(this, this.clean(store('szafa' + Top.SUF))); this.fit(); }, save() { store('szafa' + Top.SUF, this.pack()); },
+  // dwa urządzenia: ubrania się sumują, a w każdym zestawie wygrywa ten zmieniony tutaj
+  mix(b, m, s) { [b, m, s] = [b, m, s].map(q => this.clean(q)); return this.clean({ m: [...m.m, ...s.m], z: m.z.map((q, i) => JSON.stringify(q) !== JSON.stringify(b.z[i]) ? q : s.z[i]) }); },
+  // zdejmuje to, czego nie ma w szafie, np. po wylogowaniu
+  fit() { let c = false; this.K.forEach(k => { if (!this.has(k, cfg[k])) { cfg[k] = Look.DEF[Look.K.indexOf(k)]; c = true; } }); return c; },
+  wear(i) { const q = this.z[i]; if (!q) return; this.K.forEach((k, j) => { if (Look.O[k][1][q[j]] && this.has(k, q[j])) cfg[k] = q[j]; }); Foot.face = 0; Foot.done(); this.draw(); },
+  put(i) { this.z = this.z.map((q, j) => j === i ? this.K.map(k => cfg[k]) : q); this.save(); this.draw(); },
+  draw() { const p = $('t4'), y = p.scrollTop; Foot.menu(p); p.scrollTop = y; },
+  menu(p) {
+    const mk = (t, q, o = {}) => { const e = Object.assign(document.createElement(t), o); q.append(e); return e; }, n = this.K.reduce((s, k) => s + Look.O[k][1].filter((v, i) => this.has(k, i)).length, 0); mk('small', p, { className: 'szi', textContent: `Rzeczy w szafie: ${n}. ` + (Konto.tok ? 'Szafa jest zapisana na Twoim koncie.' : 'Szafa jest tylko na tym urządzeniu. Zaloguj się, żeby mieć ją na koncie.') });
+    const f = mk('fieldset', p), now = JSON.stringify(this.K.map(k => cfg[k])); mk('legend', f, { textContent: 'Zestawy' }); const g = mk('div', f, { className: 'szz' }); this.z.forEach((q, i) => { const w = mk('button', g, { type: 'button', className: 'sec', textContent: q ? 'Załóż zestaw ' + (i + 1) : `Zestaw ${i + 1} jest pusty`, disabled: !q }); w.setAttribute('aria-pressed', !!q && JSON.stringify(q) === now); w.onclick = () => this.wear(i); const s = mk('button', g, { type: 'button', className: 'sec', textContent: 'Zapisz' }); s.setAttribute('aria-label', 'Zapisz obecne ubranie jako zestaw ' + (i + 1)); s.onclick = () => { this.put(i); UI.toast('Zapisano zestaw ' + (i + 1) + '.', 2000); }; });
+  }
+};
+
 // CHODZENIE: gracz obok auta. Auto stoi na ręcznym z wyłączonym silnikiem, reszta gry liczy dalej po aucie
 Object.assign(Actor.P, { run: [.35, .12, 1.35, .35, .12, 1.35, .16, -.05], wave: Actor.P.wave || [.10, .10, .62, 1.35, .28, .95, .02, .02], hello: [.05, .08, .12, 2.7, .25, .5, 0, 0], down: [1.2, .9, .3, 1.2, .9, .3, 0, 0] });
 const Foot = {
   on: false, x: 0, z: 0, yaw: 0, v: 0, cy: 0, down: 0, vx: 0, vz: 0, hi: 0, tab: false, face: 0, zf: 0, R: .27, WALK: 1.7, RUN: 5.4, a: null,
-  init() { Look.set(cfg.pH === undefined ? null : Look.pack()); this.redo(); },
+  init() { Szafa.load(); Look.set(cfg.pH === undefined ? null : Look.pack()); Szafa.fit(); this.redo(); },
   redo() { const v = this.a && this.a.g.visible; Look.drop(this.a); this.a = Look.make(Look.pack()); this.a.g.visible = !!v; this.at0 = null; },
   // punkt gracza na mapce i dla cieni: pieszy albo auto
   get at() { return this.on ? this : me; },
@@ -87,7 +109,7 @@ const Foot = {
   },
   // co klatkę, po policzeniu aut
   tick(dt) {
-    const A = this.a, d = $('tb-door'); if (!A) return; if (this.on && Math.hypot(me.x - this.car[0], me.z - this.car[1]) > 7) this.off(); if (!this.on) { if (!this.pre()) A.hide(); if (this.pre()) this.show(dt); return; } this.car = [me.x, me.z];
+    const A = this.a, d = $('tb-door'); if (!A) return; if (this.on && Math.hypot(me.x - this.car[0], me.z - this.car[1]) > 7) this.off(); if (!this.on) { if (!this.pre()) A.hide(); if (this.pre()) this.show(dt); return; } this.car = [me.x, me.z]; if (this.pre()) { this.at0 ||= [this.x, this.z, this.yaw]; this.show(dt); return; }
     let mx = 0, my = 0; if (playing && !UI.typing) { my = (acts.gas || down.ArrowUp ? 1 : 0) - (acts.brake || down.ArrowDown ? 1 : 0); mx = (acts.right || down.ArrowRight ? 1 : 0) - (acts.left || down.ArrowLeft ? 1 : 0); }
     let run = this.shift && playing; if (TOUCH && playing && (Touch.sx || Touch.sy)) { mx = Touch.sx; my = -Touch.sy; run = Math.hypot(mx, my) > .92; } const g = playing && [...(navigator.getGamepads?.() || [])].find(q => q && q.connected); if (g) { const ax = g.axes[0] || 0, ay = g.axes[1] || 0; if (Math.hypot(ax, ay) > .18) { mx = ax; my = -ay; run = (g.buttons[7]?.value || 0) > .3 || (g.buttons[0]?.value || 0) > .5; } const rx = g.axes[2] || 0; if (Math.abs(rx) > .15) { mouse.yaw = -rx * 2.6 * dt; mouse.idle = 0; } }
     // kierunek względem kamery; kamera sama wolno wraca za plecy
@@ -122,8 +144,9 @@ const Foot = {
   },
   // ---------- zakładka w menu
   menu(p) {
-    p.replaceChildren(); const b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.textContent = 'Losuj postać'; b.onclick = () => { Look.dice(); this.done(); const y = p.scrollTop; this.menu(p); p.scrollTop = y; }; p.append(b);
-    for (const k of Look.K) { const [t, l, c] = Look.O[k]; UI.opt(p, t, k, l.map((v, i) => Array.isArray(v) ? [i, v[0], v[1]] : [i, v]), c || '', () => { this.face = Look.HEAD.includes(k) ? 1 : 0; this.done(); }); }
+    p.replaceChildren(); { const d = document.createElement('div'); d.className = 'opt'; for (const [v, t] of [[false, 'Wygląd'], [true, 'Szafa']]) { const q = document.createElement('button'); q.type = 'button'; q.textContent = t; q.setAttribute('aria-pressed', !!this.sz === v); q.onclick = () => { this.sz = v; this.face = 0; this.menu(p); p.scrollTop = 0; }; d.append(q); } p.append(d); }
+    if (this.sz) Szafa.menu(p); else { const b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.textContent = 'Losuj postać'; b.onclick = () => { Look.dice(); this.done(); const y = p.scrollTop; this.menu(p); p.scrollTop = y; }; p.append(b); }
+    for (const k of Look.K) { if (k in Szafa.START !== !!this.sz) continue; const [t, l, c] = Look.O[k]; UI.opt(p, t, k, l.map((v, i) => Array.isArray(v) ? [i, v[0], v[1]] : [i, v]).filter(q => Szafa.has(k, q[0])), c || '', () => { this.face = Look.HEAD.includes(k) ? 1 : 0; this.done(); if (this.sz) Szafa.draw(); }); }
   },
   done() { save(); this.redo(); clearTimeout(this.nt); if (Net.live) this.nt = setTimeout(() => Net.live && Net.send({ t: 'cfg', c: pubCfg() }), 800); }
 };

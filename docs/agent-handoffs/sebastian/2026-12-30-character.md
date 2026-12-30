@@ -4,6 +4,7 @@ Status: done locally, waiting for owner approval to release.
 
 ## What
 - Menu tab "Postać": 14 options, random button, live preview next to the car. `cfg.pH..pD`, sent to friends as `po` (14 small integers, sanitised by `Look.vet`), saved on the account as `look`. No server change.
+- Wardrobe (`Szafa`): clothes are separate from the body in the menu, 4 saved outfits, stored on the account as `szafa: {m: bought items, z: outfits}`. Every current item is free. No shop yet; it only has to charge money and call `Szafa.add(key, number)`.
 - `E` (touch: Więcej > Wysiądź, then the big Wsiądź button; pad: button 13) gets out when the car stands still, and in when next to the car. WASD walks relative to the camera, Shift runs, H waves. A car faster than about 8 km/h knocks the character down for 2.6 s, without money or health effects.
 - Engine is off and the hand brake is on while walking. Missions, fuel, couriers and police still look at the car, not the walker. A tow, a road reset or a scene puts the player back in the car. Getting out during a chase is refused.
 

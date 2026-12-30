@@ -18,7 +18,7 @@ Static site on GitHub Pages: plain JavaScript and three.js, no bundler, no packa
 | `src/story.js` | missions: marker, goal navigation, cutscene player (beats may ask a question with two answers or run timed events), jointed figures, money |
 | `src/kurier.js` | two courier jobs with a random house as the goal: Young Pawel at Delikatesy (scene, 5000 zl, twice a calendar day) and the carport (question box, 300 zl, no limit); sculpted heads, dogs, carport, clothes rack |
 | `src/small-cars.js` | Nissan Micra and VW Polo, drawn in code on top of `CopCar.shell` |
-| `src/postac.js` | player character: `Look` (14 small numbers -> figure, menu tab, sanitising) and `Foot` (leaving the car, walking, its camera, collisions, network fields 23-27 of the position message) |
+| `src/postac.js` | player character: `Look` (14 small numbers -> figure, menu tab, sanitising), `Szafa` (wardrobe: bought items and 4 outfits, synced with the account; items a player starts with are counted in `START`, so new ones go at the end of the lists in `Look.O` and are unlocked with `Szafa.add`) and `Foot` (leaving the car, walking, its camera, collisions, network fields 23-27 of the position message) |
 | `src/konto.js` | optional player account: menu login, syncing localStorage progress with `server/` |
 | `server/` | account server: Cloudflare Worker and D1 schema; `dev.mjs` runs it locally |
 | `src/misje.js` | mission content only: places, cast, dialogue, shots. Add new missions here |

@@ -11,17 +11,17 @@ const Konto = {
   },
   keep() { store('konto', { mail: this.mail, tok: this.tok, rev: this.rev, base: this.base, sent: this.sent }); },
   // ---------- postęp gracza
-  now() { return { uid: Top.uid, nick: cfg.nick || '', look: Look.pack(), best: score.best, kasa: Story.cash, st: { ...Story.st }, waha: { f: Math.round(Fuel.f * 1000) / 1000, u: Fuel.used }, paka: { d: Paka.day, n: Paka.n, j: Paka.job } }; },
+  now() { return { uid: Top.uid, nick: cfg.nick || '', look: Look.pack(), szafa: Szafa.pack(), best: score.best, kasa: Story.cash, st: { ...Story.st }, waha: { f: Math.round(Fuel.f * 1000) / 1000, u: Fuel.used }, paka: { d: Paka.day, n: Paka.n, j: Paka.job } }; },
   fresh() { return { uid: '', nick: '', best: 0, kasa: 0, st: {}, waha: null, paka: null }; },
   put(d) {
     d = d || {}; store('uid', d.uid || ''); Top.setUid(); store('best', score.best = clamp(Math.round(+d.best) || 0, 0, Top.MAX)); store('misje', { kasa: d.kasa, st: d.st }); store('waha' + Top.SUF, d.waha || {}); store('paka' + Top.SUF, d.paka || {}); Story.load(); Fuel.load(); Paka.load(); Fuel.hud();
-    if (d.look && JSON.stringify(d.look) !== JSON.stringify(Look.pack())) { Look.set(d.look); Foot.menu($('t4')); Foot.done(); }
+    store('szafa' + Top.SUF, d.szafa || {}); Szafa.load(); if (d.look) { const o = JSON.stringify(Look.pack()); Look.set(d.look); Szafa.fit(); if (o !== JSON.stringify(Look.pack())) Foot.done(); } else Foot.done(); Szafa.draw();
     const n = clean(d.nick || '', 16); if (n !== cfg.nick) { cfg.nick = n; $('in-nick').value = n; save(); rebuild(); if (Net.live) Net.send({ t: 'cfg', c: pubCfg() }); } if (score.best) Top.mine(score.best); Rich.mine(Story.cash);
   },
   // to samo konto na dwóch urządzeniach: kasa z serwera plus to, co wpadło albo ubyło tutaj od ostatniego zapisu
   mix(b, m, s) {
     const pick = k => JSON.stringify(m[k]) !== JSON.stringify(b[k]) ? m[k] : s[k], st = { ...s.st }; for (const k in m.st) st[k] = Math.max(st[k] | 0, m.st[k] | 0); const p = { ...pick('paka') }; if (s.paka && b.paka && m.paka && m.paka.d === s.paka.d) p.n = b.paka.d === m.paka.d ? s.paka.n + m.paka.n - b.paka.n : s.paka.n + m.paka.n;
-    return { uid: s.uid, nick: pick('nick'), look: pick('look'), best: Math.max(s.best || 0, m.best), kasa: r2((s.kasa || 0) + m.kasa - (b.kasa || 0)), st, waha: { ...pick('waha'), u: s.waha?.u || m.waha.u ? 1 : 0 }, paka: p };
+    return { uid: s.uid, nick: pick('nick'), look: pick('look'), szafa: Szafa.mix(b.szafa, m.szafa, s.szafa), best: Math.max(s.best || 0, m.best), kasa: r2((s.kasa || 0) + m.kasa - (b.kasa || 0)), st, waha: { ...pick('waha'), u: s.waha?.u || m.waha.u ? 1 : 0 }, paka: p };
   },
   // stan z serwera po przerwie albo konflikcie
   meet(s) {
@@ -57,7 +57,7 @@ const Konto = {
       const key = await this.key(mail, pass), pid = this.pid(), data = this.now(), o = await this.ask(op === 'nowe' ? { op, mail, key, data, pid } : { op, mail, key }), back = this.mail === mail && this.base;
       if (op === 'nowe') { store('gosc', null); this.base = data; this.rev = o.rev; this.sent = null; } // postęp gościa przechodzi na nowe konto
       else if (back) { this.tok = o.tok; this.meet(o); } else { if (!this.mail) store('gosc', data); this.put(o.data); this.base = o.data; this.rev = o.rev; this.sent = null; }
-      this.mail = mail; this.tok = o.tok; this.lost = this.form = false; this.keep(); return '';
+      this.mail = mail; this.tok = o.tok; this.lost = this.form = false; this.keep(); Szafa.draw(); return '';
     } catch (e) { return this.KOM[e.code] || 'Serwer kont ma problem. Spróbuj za chwilę.'; } finally { this.busy = false; this.draw(); }
   },
   async leave() {
