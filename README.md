@@ -35,6 +35,7 @@ node tests/poziom.mjs          # poziomy: XP, nagrody, umiejętności (też z: t
 node tests/garaz.mjs           # nowa gra pieszo, pierwsze auto, BUŁEK GARAGE, poziomy i ulepszenia aut (też z: touch)
 node tests/poradnik.mjs        # poradnik dla nowych: wszystkie kroki po kolei (też z: touch)
 node tests/ognisko.mjs         # misja Ognisko: scenki, trzymanie gazu, koszula do szafy (też z: touch)
+node tests/klatki.mjs          # telefon: automat trzymający 60 klatek, na udawanych pomiarach
 node tests/ladowanie.mjs       # ładowanie z procentami, lżejsze pliki na telefon (też z: touch)
 node tools/telefon.mjs         # buduje vendor/tel-*.js; uruchom po zmianie plików w vendor/
 node tests/styl.mjs            # triki w drifcie: przerzutka, bączek, piruet, na styk, mnożnik do x10 (też z: touch)
