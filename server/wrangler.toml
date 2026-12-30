@@ -6,4 +6,4 @@ ORIGINS = "https://dominikm2000.github.io"
 [[d1_databases]]
 binding = "DB"
 database_name = "chmielnik-konta"
-database_id = "TODO"
+database_id = "b51bd4d5-a53c-4091-9580-a9a8bb35a9b5"

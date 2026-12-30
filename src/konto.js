@@ -1,8 +1,8 @@
 // KONTO: e-mail i hasło (mogą być zmyślone), a na nim kasa, misje, rekord, paliwo i paczki. Bez konta gra się jak dotąd, wyniki zostają na urządzeniu.
 // Gra zawsze czyta i zapisuje localStorage; konto tylko dosyła zmiany na serwer i dolicza to, co wpadło na innym urządzeniu
 const Konto = {
-  // adres serwera; pusty = kont jeszcze nie ma i menu o nich nie wspomina. Lokalnie i w testach adres z gruz.api
-  URL: '', API: '', mail: '', tok: '', rev: 0, base: null, sent: null, busy: false, form: false,
+  // adres serwera; pusty = menu nie wspomina o kontach. Lokalnie i w testach adres z gruz.api
+  URL: 'https://chmielnik-konta.chmielnik-dryft.workers.dev', API: '', mail: '', tok: '', rev: 0, base: null, sent: null, busy: false, form: false,
   KOM: { zajete: 'Na ten e-mail jest już konto. Zaloguj się albo wpisz inny.', haslo: 'Zły e-mail albo hasło.', mail: 'E-mail musi mieć małpę, np. 1@test.pl.', limit: 'Za dużo prób. Spróbuj za 15 minut.', siec: 'Nie ma połączenia z serwerem kont. Spróbuj za chwilę.', sesja: 'Zaloguj się jeszcze raz.' },
   init() {
     if (!(this.API = Top.SUF ? store('api') || '' : this.URL)) return; const s = store('konto') || {}; if (typeof s.mail === 'string') Object.assign(this, { mail: s.mail, tok: s.tok || '', rev: s.rev | 0, base: s.base || null, sent: s.sent || null });
