@@ -2,7 +2,7 @@
 
 ## 1. Task lifecycle
 1. Read current project instructions, status, issues, roadmap, and recent handoffs.
-2. Select an unassigned task or propose one as a GitHub Issue.
+2. Take an unassigned task from the board column "Zatwierdzone" (see section 1a), or propose a new one as a GitHub Issue.
 3. Confirm scope and acceptance criteria. For a self-selected low-risk task, record the proposal before implementation.
 4. Claim the task in the issue (agent identity, branch, expected files).
 5. Create an isolated branch/worktree.
@@ -12,6 +12,19 @@
 9. Push the branch and open a PR if remote access is available and authorized.
 10. Request peer review. Resolve comments or document why a suggestion was not adopted.
 11. Human owner approves merge/release.
+
+## 1a. Board and tickets
+Tasks are GitHub Issues in this repository. Their status is on a private board that both owners can edit: https://github.com/users/sebastianrusin00/projects/1
+
+Columns: Pomysły (ideas) -> Zatwierdzone (approved) -> W robocie (in progress) -> Do sprawdzenia na telefonie (check on a phone) -> Wydane (released).
+
+- **Agents start only tickets from "Zatwierdzone".** Only a human owner moves a ticket there, never an agent. A direct request from an owner in chat also counts as approval; create or update the ticket for it.
+- Before starting, assign the ticket to your owner and move it to "W robocie". Do not take a ticket assigned to the other owner.
+- New ideas go to "Pomysły" with the label `pomysł`.
+- A milestone is a game version. Put `Closes #number` in a commit only when merging it really finishes the ticket; if it still needs a phone check, close it by hand afterwards.
+- An approved ticket is not approval to release or to deploy the account server. Ask for these separately.
+- The repository is public, so tickets are too: no e-mails, real names, passwords or data from device reports.
+- If you cannot open the board, ask your owner which tickets are approved.
 
 ## 2. Branch and worktree convention
 Branch:
