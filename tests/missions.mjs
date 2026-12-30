@@ -4,7 +4,7 @@ const touch = process.argv.includes('touch'), site = await serve(), A = await cl
 const ok = (c, t) => { console.log((c ? 'PASS ' : 'FAIL ') + t); if (!c) bad++; }, until = async (code, ms = 8000) => { for (const e = Date.now() + ms; Date.now() < e; await sleep(100)) if (await A.run('return !!(' + code + ')')) return true; return false; };
 const key = async code => { for (const type of ['keyDown', 'keyUp']) await A.cmd('Input.dispatchKeyEvent', { type, code, key: code }); };
 try {
-  await A.run('UI.play();camMode=0;Chal.pick=()=>[]'); ok(await A.run('return Story.cash===0&&!Story.now&&Story.next.length===MISJE.length'), 'new player: no money, no active mission');
+  await A.run('UI.play();camMode=0;Chal.pick=()=>[]'); ok(await A.run('return Story.cash===0&&!Story.now&&Story.next.length===MISJE.filter(m=>!m.after).length'), 'new player: no money, no active mission');
   // the cutscene clock runs 6x faster and every beat records unknown programs, NaN cameras and hidden actors
   await A.run('window.LOG=[];Story.play=(o=>function(d){for(let i=0;i<6&&this.cut;i++)o.call(this,d)})(Story.play);Story.step=(o=>function(){o.call(this);if(this.cut)LOG.push(this.cut.b.say||"")})(Story.step);window.P0=R.info.programs.length');
   await A.run('const p=MISJE[0].steps[0].at;me.place(p[0]+20,p[1],0);me.vx=0'); await sleep(1200); ok(!await A.run('return !!Story.cut'), 'parking 20 m away does not start it');

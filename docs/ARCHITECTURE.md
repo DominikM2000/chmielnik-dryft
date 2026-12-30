@@ -23,6 +23,8 @@ Static site on GitHub Pages: plain JavaScript and three.js, no bundler, no packa
 | `src/poziom.js` | account level: XP, rewards, skills; friends receive just the level (`lv`) |
 | `src/garaz.js` | `Gar`: start on foot and the first car at the tyre shop, BUŁEK GARAGE (`SPOT`), owned cars, level, upgrades and engines per car (`me.mod` multiplies torque, grip, brakes, cooling and damage of the own car only). `CARS.*.bad` + a `small` engine = front-wheel drive starter car; a big engine turns the same car into rear-wheel drive |
 | `src/ognisko.js` | Mission "Ognisko" (bonfire, bedroom, shirt under the driven wheel). Adds scene fields `look`, `sit`, `live`, `room`, `gaz` (player holds the throttle), `gift` (wardrobe reward) handled in `story.js` |
+| `src/szurka.js` | Mission "Kto podpierdolił Szurkę" and shared parts: `EKIPA` (crew looks), `gracz()` (the player's own character as an actor), `twarze()` (lip sync). Adds fields `after` (mission order), `tap` (fast clicking, `Story.bar`), `share` (one actor in several missions), `of` (car of another mission) |
+| `src/trzepanie.js` | Mission "TRZEPANIE": CNC hall 40 m above the ground, shown only in `room` shots; carpet beating, vape contest, money plus T-shirt |
 | `src/wyzwania.js` | `Chal`: three daily tasks seeded by the local date (same for everyone on the same version), progress via `Chal.hit(key, n)`, reward once; account field `wyz` |
 | `src/styl.js` | `Styl`: drift tricks (flick, donut, 180, spin, deep angle, long arc, close pass); time alone lifts the multiplier to x5, tricks to x10, repeats pay less |
 | `index.html` (`LOAD`), `tools/telefon.*` | loader with a percent counter; phones download `vendor/tel-*.js` (same geometry, re-encoded pictures) instead of the desktop files |
