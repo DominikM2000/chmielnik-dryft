@@ -33,9 +33,9 @@ const Gar = {
   fit() { const a = cfg.car, e = cfg.eng; if (!this.has(cfg.car)) { cfg.car = this.k[0] || 'micra'; cfg.eng = this.c[cfg.car].w; } if (!this.owns(cfg.car, cfg.eng)) cfg.eng = this.owns(cfg.car, this.c[cfg.car].w) ? this.c[cfg.car].w : CARS[cfg.car].eng; if (a !== cfg.car || e !== cfg.eng) { save(); this.swap(); } },
   swap() { if (!model) return; rebuild(); if (Net.live) Net.send({ t: 'cfg', c: pubCfg() }); },
   sp(k) { const c = this.c[cfg.car], x = this.UL[cfg.car].x; return c.on && c.s && x[1] === k ? x[2] : 0; }, val(a, i, s) { return this.UL[a].v[i] * s / 3; }, ul(i) { const c = this.c[cfg.car]; return c.on ? this.val(cfg.car, i, c.u[i]) : 0; },
-  apply() { me.mod = { tq: 1 + this.ul(0) + this.sp('tq'), mu: 1 + this.ul(1), brk: 1 + this.ul(2), cool: 1 + this.ul(3), dmg: (1 - Lvl.um(3)) * (1 - this.sp('dmg')) }; },
+  apply() { if (Pan.run) { me.mod = { tq: 1, mu: 1, brk: 1, cool: 1.5, dmg: .5 }; return; } me.mod = { tq: 1 + this.ul(0) + this.sp('tq'), mu: 1 + this.ul(1), brk: 1 + this.ul(2), cool: 1 + this.ul(3), dmg: (1 - Lvl.um(3)) * (1 - this.sp('dmg')) }; },
   // ---------- XP auta: to samo, co dostaje postać, i jeszcze za przejechane kilometry
-  gain(n) { if (this.none) return; const c = this.c[cfg.car]; c.x = Math.round((c.x + n) * 100) / 100; this.dirty = 1; },
+  gain(n) { if (this.none || Pan.run) return; /* BMW Pana B. nie zbiera XP */ const c = this.c[cfg.car]; c.x = Math.round((c.x + n) * 100) / 100; this.dirty = 1; },
   tick(dt) {
     this.place(dt);
     if (this.none) return; if (playing && !Story.cut && !Foot.on && !me.dead && me.speed > 2) this.km = (this.km || 0) + me.speed * dt / 1000 * this.KM; if ((this.at += dt) < 1) return; this.at = 0; if (this.km >= 5) { /* co pół kilometra, żeby nie zapisywać konta bez przerwy */ this.gain(this.km); this.km = 0; } if (this.dirty) { this.dirty = 0; this.save(); } if (Story.cut) return;

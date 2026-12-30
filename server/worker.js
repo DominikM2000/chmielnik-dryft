@@ -46,6 +46,18 @@ const OPS = {
     const id = String(q.id), dev = String(q.dev); if (!/^[0-9a-f]{16}$/.test(id) || !/^[0-9a-f]{12}$/.test(dev)) throw new Err('dane', 400); const data = dataOf(q.data); await limit(db, 'log|' + ip, 200, now); let mail = ''; if (q.tok) try { mail = (await who(db, q.tok, now)).mail; } catch (e) { if (!(e instanceof Err)) throw e; }
     await db.prepare('INSERT INTO logi (id, dev, od, t, data, mail) VALUES (?1, ?2, ?3, ?3, ?4, ?5) ON CONFLICT (id) DO UPDATE SET t = ?3, data = ?4, mail = ?5 WHERE dev = ?2').bind(id, dev, now, data, mail).run(); await db.prepare('DELETE FROM logi WHERE t < ?1').bind(now - 30 * DAY).run(); return {};
   },
+  // WKURW PANA B.: ranking dnia (czas polski), najlepszy przejazd każdego konta. Nagrody za poprzednie dni odbiera się raz: najpierw wiersz
+  // dostaje znacznik, potem kasa trafia na konto, a gra dostaje nową wersję konta przy następnym zapisie. E-maile nigdy stąd nie wychodzą
+  async pan(db, q, ip, now) {
+    const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(now), rank = 'SELECT COUNT(*) AS n FROM pan WHERE dzien = ?1 AND (pkt > ?2 OR pkt = ?2 AND t < ?3)'; let u = null; if (q.tok) try { u = await who(db, q.tok, now); } catch (e) { if (!(e instanceof Err)) throw e; }
+    if (u && Number.isInteger(q.pkt) && q.pkt > 0 && q.pkt <= 5e6) { await limit(db, 'pan|' + u.mail, 60, now); const nick = String(q.nick || 'Gracz').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || 'Gracz'; await db.prepare('INSERT INTO pan (dzien, mail, nick, pkt, t) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (dzien, mail) DO UPDATE SET nick = ?3, t = CASE WHEN ?4 > pkt THEN ?5 ELSE t END, pkt = MAX(pkt, ?4)').bind(day, u.mail, nick, q.pkt, now).run(); }
+    const nagrody = []; if (u && q.pay === true) for (const r of (await db.prepare('SELECT dzien, pkt, t FROM pan WHERE mail = ?1 AND dzien < ?2 AND wziete = 0').bind(u.mail, day).all()).results) {
+      const m = (await db.prepare(rank).bind(r.dzien, r.pkt, r.t).first()).n + 1, kwota = [5000, 2500, 1000][m - 1] || 0; if (!await db.prepare('UPDATE pan SET wziete = 1 WHERE dzien = ?1 AND mail = ?2 AND wziete = 0 RETURNING mail').bind(r.dzien, u.mail).first() || !kwota) continue;
+      await db.prepare("UPDATE konta SET data = json_set(data, '$.kasa', ROUND(COALESCE(json_extract(data, '$.kasa'), 0) + ?1, 2)), rev = rev + 1 WHERE mail = ?2").bind(kwota, u.mail).run(); nagrody.push({ dzien: r.dzien, miejsce: m, kwota });
+    }
+    const L = (await db.prepare('SELECT nick, pkt, t, mail FROM pan WHERE dzien = ?1 ORDER BY pkt DESC, t LIMIT 10').bind(day).all()).results, my = u && await db.prepare('SELECT pkt, t FROM pan WHERE dzien = ?1 AND mail = ?2').bind(day, u.mail).first();
+    return { dzien: day, top: L.map(r => [r.nick, r.pkt, u && r.mail === u.mail ? 1 : 0]), ja: my ? (await db.prepare(rank).bind(day, my.pkt, my.t).first()).n + 1 : 0, nagrody };
+  },
   async wyloguj(db, q) { await db.prepare('DELETE FROM sesje WHERE tok = ?1').bind(await sha(String(q.tok))).run(); return {}; }
 };
 

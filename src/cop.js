@@ -104,7 +104,7 @@ const Cop = {
   // widzi, jeśli blisko i nie zasłania dom ani górka
   sight(x, z, max) { const d = Math.hypot(me.x - x, me.z - z); if (d > max) return false; const n = Math.ceil(d / 5), y0 = World.ground(x, z) + 1.3, y1 = me.y + 1.1; for (let i = 1; i < n; i++) { const k = i / n, X = lerp(x, me.x, k), Z = lerp(z, me.z, k); if (World.inBld(X, Z, 0) || i % 4 === 0 && World.ground(X, Z) > lerp(y0, y1, k) + .5) return false; } return true; },
   spot(dt, now) {
-    const a = Math.abs(me.driftAngle()), on = playing && ghost <= 0 && !me.wreck && !me.tum && a > 12 && a < 150 && me.speed > 3.5; this.dr = on ? Math.min(this.dr + dt, 1.4) : Math.max(0, this.dr - dt * .5); if (this.dr < .5 || now < this.cd || this.mine) return; // przerzut z boku na bok nie kasuje driftu
+    const a = Math.abs(me.driftAngle()), on = playing && !Pan.run && ghost <= 0 && !me.wreck && !me.tum && a > 12 && a < 150 && me.speed > 3.5; this.dr = on ? Math.min(this.dr + dt, 1.4) : Math.max(0, this.dr - dt * .5); if (this.dr < .5 || now < this.cd || this.mine) return; // przerzut z boku na bok nie kasuje driftu
     for (const u of this.units) { if (u.own && u.own.ph !== 'leave' || u.net && u.ph !== 4) continue; /* wracający na trasę też patrzy */ if (Math.hypot(u.car.x - me.x, u.car.z - me.z) < this.SEE && this.sight(u.car.x, u.car.z, this.SEE)) { this.start(u, 'Policja widzi drift! Zatrzymaj się.'); return; } }
   },
   start(u, t) { const c = u.car; u.net = 0; u.own = { k: Date.now(), ph: 'stop', t: 0, x: c.x, z: c.z, yaw: c.yaw, v: Math.max(c.local().u, 0), kx: 0, kz: 0, see: true, un: 0, sT: 0, at: [me.x, me.z], low: 0, rT: 9, st: 0, ch: 0, hk: 0, hT: 0 }; u.horn = performance.now() + 380; UI.toast(t, 4000); this.tell('stop'); this.post(u); },

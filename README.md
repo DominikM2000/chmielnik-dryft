@@ -41,6 +41,7 @@ node tests/ladowanie.mjs       # ładowanie z procentami, lżejsze pliki na tele
 node tools/telefon.mjs         # buduje vendor/tel-*.js; uruchom po zmianie plików w vendor/
 node tests/styl.mjs            # triki w drifcie: przerzutka, bączek, piruet, na styk, mnożnik do x10 (też z: touch)
 node tests/wyzwania.mjs        # dzienne wyzwania: zestaw z daty, postęp, nagroda, północ (też z: touch)
+node tests/pan.mjs             # WKURW PANA B.: BMW na 60 s, ranking dnia, tytuł, nagrody (też z: touch)
 node tests/konto.mjs           # konta: zakładanie, logowanie, dwa urządzenia (też z: touch)
 node tests/measure-join.mjs 5  # czas dołączania przez prawdziwe publiczne serwery
 ```
