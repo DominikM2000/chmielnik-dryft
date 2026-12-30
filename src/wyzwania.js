@@ -9,6 +9,8 @@ const Chal = {
     { k: 'esc', G: [2, 4, 6], t: n => `Zgub policję ${n} razy`, u: '' },
     { k: 'paka', G: [2, 3, 5], t: n => `Dowieź ${n} ${n < 5 ? 'paczki' : 'paczek'}`, u: '' },
     { k: 'km', G: [8, 16, 28], t: n => `Przejedź ${n} km`, u: 'km' },
+    { k: 'arc', G: [3, 8, 20], t: n => `Zrób ${n} ${n < 5 ? 'długie łuki' : 'długich łuków'} w drifcie`, u: '' },
+    { k: 'flick', G: [10, 30, 70], t: n => `Zrób ${n} przerzutek w drifcie`, u: '' },
     { k: 'kased', G: [6000, 14000, 28000], t: n => `Zarób ${zl(n)}`, u: '' }
   ],
   R: [[1500, 150], [3000, 300], [6000, 600]], // nagroda [kasa, XP] dla progu łatwy/średni/trudny

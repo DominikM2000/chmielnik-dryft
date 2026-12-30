@@ -21,7 +21,7 @@ try {
   ok(await run('const s=store("wyz"+Top.SUF);return s.d==="T1"&&s.g.every(Boolean)'), 'progress is saved');
   await run('Chal.today=()=>"T2";Chal.at=99;Chal.tick(0)'); ok(await run('return Chal.day==="T2"&&Chal.p.every(v=>v===0)&&Chal.g.every(v=>!v)'), 'midnight brings a fresh set with zero progress');
   // kased hook: zarobek liczy sie, mandat nie
-  await run('Chal.pick=d=>[{k:"kased",def:Chal.POOL[5],tier:0,goal:Chal.POOL[5].G[0]},{k:"esc",def:Chal.POOL[2],tier:0,goal:2},{k:"driftsum",def:Chal.POOL[1],tier:0,goal:Chal.POOL[1].G[0]}];Chal.day="";Chal.roll()');
+  await run('Chal.pick=d=>[{k:"kased",def:Chal.POOL[7],tier:0,goal:Chal.POOL[7].G[0]},{k:"esc",def:Chal.POOL[2],tier:0,goal:2},{k:"driftsum",def:Chal.POOL[1],tier:0,goal:Chal.POOL[1].G[0]}];Chal.day="";Chal.roll()');
   await run('Story.gain(1000)'); const km = await run('return Chal.p[0]'); await run('Story.gain(-500)'); ok(await run('return Chal.p[0]')===km && km>=1000, 'earning counts for "earn", a fine does not');
   ok(await run('const t="T2",r=Konto.mixWyz(null,{wyz:{d:t,p:[5,1,0],g:[true,false,false]}},{wyz:{d:t,p:[2,9,0],g:[false,false,true]}});return JSON.stringify(r)===JSON.stringify({d:t,p:[5,9,0],g:[true,false,true]})&&Konto.mixWyz(null,{wyz:{d:t,p:[1,0,0],g:[]}},{}).p[0]===1'), 'two devices: better progress wins, done stays done');
   // panel w menu
