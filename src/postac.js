@@ -9,7 +9,7 @@ const Look = {
     pB: ['Zarost', ['Brak', 'Kilkudniowy', 'Wąsy', 'Broda']], pE: ['Oczy', [['Brązowe', 0x5a4630], ['Niebieskie', 0x5f86a8], ['Zielone', 0x4d6b52], ['Szare', 0x7b858c]], 'sw'], pG: ['Okulary', ['Brak', 'Zwykłe', 'Ciemne']],
     pC: ['Na głowie', ['Nic', 'Z daszkiem', 'Zimowa', 'Kaptur']], pJ: ['Góra', ['Bluza', 'Puchówka', 'Dres', 'Koszula z zygami']], pT: ['Kolor góry', [['Czarny', 0x15171c], ['Szary', 0x5a5f68], ['Granat', 0x1c2b4a], ['Czerwony', 0x9c1f22], ['Zielony', 0x1f5a38], ['Żółty', 0xc7952a], ['Fiolet', 0x54307a], ['Biały', 0xd4d6d8], ['Złoty', 0xd9a520]], 'sw'],
     pP: ['Spodnie', [['Czarne', 0x14161b], ['Jeans', 0x2f4468], ['Szare', 0x4a4e55], ['Moro', 0x3f4530], ['Beżowe', 0x8f7a58], ['Złote', 0xd9a520]], 'sw'], pD: ['Buty', [['Czarne', 0x101114], ['Białe', 0xdfe2e5], ['Czerwone', 0xa32024], ['Brązowe', 0x5a3a20]], 'sw'],
-    pN: ['Nadruk', ['Brak', 'Diamond Wear', 'Polska', 'Stal Rzeszów', 'Resovia', 'Jebać 60 i sąd', 'Bóg Honor Ojczyzna', 'Nie mam wahy', 'Laweta u Bulka']], pQ: ['Krój spodni', ['Proste', 'Joggery']], pX: ['Szyja', ['Nic', 'Szalik Polska', 'Szalik Stal', 'Szalik Resovia', 'Złoty łańcuch']]
+    pN: ['Nadruk', ['Brak', 'Diamond Wear', 'Polska', 'Stal Rzeszów', 'Resovia', 'Jebać 60 i sąd', 'Bóg Honor Ojczyzna', 'Nie mam wahy', 'Laweta u Bulka', 'Lepszy trzepacz']], pQ: ['Krój spodni', ['Proste', 'Joggery']], pX: ['Szyja', ['Nic', 'Szalik Polska', 'Szalik Stal', 'Szalik Resovia', 'Złoty łańcuch']]
   },
   HEAD: ['pS', 'pA', 'pF', 'pK', 'pB', 'pE', 'pG', 'pC'], DEF: [1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 2, 1, 1, 0, 0, 0],
   get K() { return Object.keys(this.O); }, pack() { return this.K.map(k => cfg[k]); },
@@ -34,7 +34,7 @@ const Look = {
     const C = [0, [0xe8eaec, 0xc4161c], [0x1b4fa0, 0xe8eaec], [0xc4161c, 0xe8eaec]][o.pX].map(v => fmat(v, .95)); for (let i = 0; i < 12; i++) part(B, new T.TorusGeometry(.092, .034, 8, 5, Math.PI / 6 + .03).rotateX(Math.PI / 2).rotateY(i * Math.PI / 6).scale(1.12, 1, 1.12), C[i % 2], -.012, .612, 0); for (let i = 0; i < 3; i++) part(B, new T.BoxGeometry(.022, .046, .06), C[i % 2], .118 * w + i * .014, .560 - i * .044, -.088, 0, .45, .34);
   },
   // nadruk z przodu i na plecach: łata w kolorze bluzy, żeby nie potrzebować przezroczystości
-  PR: [0, ['DIAMOND', 'WEAR'], ['POLSKA'], ['STAL', 'RZESZÓW'], ['RESOVIA', 'RZESZÓW'], ['JEBAĆ', '60 I SĄD'], ['BÓG HONOR', 'OJCZYZNA'], ['NIE MAM', 'WAHY'], ['LAWETA', 'U BULKA 24H']],
+  PR: [0, ['DIAMOND', 'WEAR'], ['POLSKA'], ['STAL', 'RZESZÓW'], ['RESOVIA', 'RZESZÓW'], ['JEBAĆ', '60 I SĄD'], ['BÓG HONOR', 'OJCZYZNA'], ['NIE MAM', 'WAHY'], ['LAWETA', 'U BULKA 24H'], ['LEPSZY', 'TRZEPACZ']],
   print(B, o, top, w) {
     const k = o.pN, L = this.PR[k], lite = (top >> 16) * .3 + (top >> 8 & 255) * .59 + (top & 255) * .11 > 120, ink = lite ? '#14161b' : '#f2f3f5', t = canvasTex(512, 320, (g, W, H) => {
       g.fillStyle = '#' + top.toString(16).padStart(6, '0'); g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; let y = 160; const band = (a, b) => { g.fillStyle = a; g.fillRect(56, 34, 400, 32); g.fillStyle = b; g.fillRect(56, 66, 400, 32); y = 205; };
@@ -126,7 +126,7 @@ const Foot = {
   },
   // co klatkę, po policzeniu aut
   tick(dt) {
-    const A = this.a, d = $('tb-door'); if (!A) return; if (this.on && !Gar.none && Math.hypot(me.x - this.car[0], me.z - this.car[1]) > 7) this.off(); if (!this.on) { if (!this.pre()) A.hide(); if (this.pre()) this.show(dt); return; } this.car = [me.x, me.z]; if (this.pre()) { this.at0 ||= [this.x, this.z, this.yaw]; this.show(dt); return; }
+    const A = this.a, d = $('tb-door'); if (!A || Story.cut?.p.A.ja === A) return; /* gra w scence */ if (this.on && !Gar.none && Math.hypot(me.x - this.car[0], me.z - this.car[1]) > 7) this.off(); if (!this.on) { if (!this.pre()) A.hide(); if (this.pre()) this.show(dt); return; } this.car = [me.x, me.z]; if (this.pre()) { this.at0 ||= [this.x, this.z, this.yaw]; this.show(dt); return; }
     let mx = 0, my = 0; if (playing && !UI.typing) { my = (acts.gas || down.ArrowUp ? 1 : 0) - (acts.brake || down.ArrowDown ? 1 : 0); mx = (acts.right || down.ArrowRight ? 1 : 0) - (acts.left || down.ArrowLeft ? 1 : 0); }
     let run = this.shift && playing; if (TOUCH && playing && (Touch.sx || Touch.sy)) { mx = Touch.sx; my = -Touch.sy; run = Math.hypot(mx, my) > .92; } const g = playing && [...(navigator.getGamepads?.() || [])].find(q => q && q.connected); if (g) { const ax = g.axes[0] || 0, ay = g.axes[1] || 0; if (Math.hypot(ax, ay) > .18) { mx = ax; my = -ay; run = (g.buttons[7]?.value || 0) > .3 || (g.buttons[0]?.value || 0) > .5; } const rx = g.axes[2] || 0; if (Math.abs(rx) > .15) { mouse.yaw = -rx * 2.6 * dt; mouse.idle = 0; } }
     // kierunek względem kamery; kamera sama wolno wraca za plecy
