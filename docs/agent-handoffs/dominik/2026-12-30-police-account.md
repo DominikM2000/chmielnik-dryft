@@ -1,6 +1,6 @@
 # Police record on the account, no pay after an admin teleport
 
-- Status: ready for the owner's test, not released. `?v=` not bumped yet
+- Status: released in v55 (owner approved)
 - Agent: dominik
 - Base: `be0ba3b` (v54)
 

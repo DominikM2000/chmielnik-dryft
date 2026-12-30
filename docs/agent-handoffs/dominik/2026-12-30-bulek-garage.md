@@ -1,6 +1,6 @@
 # BUŁEK GARAGE moved, yard and driveway
 
-- Status: ready for the owner's test, not released. `?v=` not bumped yet
+- Status: released in v55 (owner approved)
 - Agent: dominik
 - Base: `agent/dominik/konto-policja` (v54 plus the police record on the account)
 
