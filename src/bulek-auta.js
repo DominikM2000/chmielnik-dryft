@@ -66,7 +66,7 @@ const PlacAuta = {
   },
   // ---------- E36: maska w górze, a pod nią rzędowa szóstka z wielką turbiną
   e36(tex) {
-    const m = CarModel.build({ car: 'e36', eng: 'n54', paint: 'yellow', rims: 'org', gruz: 0, plate: 'RZE TURBO' }, { tex, simple: true }), far = new Set(m.farP), r = new T.Group(), rest = [], P = m.panels; r.add(m.pl);
+    const m = CarModel.build({ car: 'e36', eng: 'n54', paint: 'red', rims: 'org', gruz: 0, plate: 'RZE TURBO' }, { tex, simple: true }), r = new T.Group(), rest = [], P = m.panels; m.paint.color.setHex(0xb8080a); r.add(m.pl);
     for (const q of P) { const mt = q.material; if (mt === m.paint) { const [body, hood] = this.unhood(q.geometry), x = .70 - RIG.e36.mid; hood.translate(-x, -.868, 0).rotateZ(.98).translate(x, .868, 0); q.geometry = T.mergeGeometries([body, hood]); r.add(q); } else if (mt.transparent || mt.map) r.add(q); else rest.push([q.geometry, mt.name === 'Light' ? 0xe8ecef : mt.name === 'Mirror' ? 0x9aa0a5 : mt.color.getHex(), /Mirror|Exhaust|Light/.test(mt.name) ? 1 : 0]); }
     this.four(rest, this.wheel(.322, .142, .222, 6, 0xb07a34, 0x101113), 2.684, 1.475, .322, .06); r.add(this.glue(rest)); const e = this.glue(this.engine()); for (const o of e.children) o.castShadow = false; r.add(e); this.fine.push(e); return r;
   },
@@ -79,7 +79,7 @@ const PlacAuta = {
   engine() {
     const L = [], a = (g, c, m = 0) => L.push([g, c, m]), { box: B, cyl: C, tube: U } = this, al = 0xb9bec2, dk = 0x17181a, bl = 0x0b0b0c, ir = 0x5a4334;
     // komora: podłoga, ściany, kielichy
-    a(B(1.24, .03, 1.16, 1.24, .38, 0), dk); a(B(.03, .44, 1.22, .66, .60, 0), dk); for (const s of [-1, 1]) { a(B(1.16, .34, .03, 1.22, .56, s * .60), dk); a(B(1.10, .025, .10, 1.20, .725, s * .625, -.10), 0xa87806); a(C(.125, .22, 1.24, .66, s * .505, 'y', 20, .105), 0xa87806); a(C(.062, .02, 1.24, .78, s * .505, 'y', 18), al, 1); for (let i = 0; i < 3; i++) { const q = i * 2.094; a(C(.009, .03, 1.24 + Math.cos(q) * .078, .785, s * .505 + Math.sin(q) * .078, 'y', 6), al, 1); } }
+    a(B(1.24, .03, 1.16, 1.24, .38, 0), dk); a(B(.03, .44, 1.22, .66, .60, 0), dk); for (const s of [-1, 1]) { a(B(1.16, .34, .03, 1.22, .56, s * .60), dk); a(B(1.10, .025, .10, 1.20, .725, s * .625, -.10), 0x9a080a); a(C(.125, .22, 1.24, .66, s * .505, 'y', 20, .105), 0x9a080a); a(C(.062, .02, 1.24, .78, s * .505, 'y', 18), al, 1); for (let i = 0; i < 3; i++) { const q = i * 2.094; a(C(.009, .03, 1.24 + Math.cos(q) * .078, .785, s * .505 + Math.sin(q) * .078, 'y', 6), al, 1); } }
     // blok, głowica i czerwona pokrywa zaworów z cewkami
     a(B(.86, .22, .30, 1.12, .52, 0), 0x3a3d40, 1); a(B(.84, .09, .30, 1.12, .665, 0), al, 1); a(B(.82, .085, .235, 1.12, .75, 0), 0x9c1217); a(B(.80, .03, .19, 1.12, .803, 0), 0x9c1217); for (let i = 0; i < 6; i++) { const x = .80 + i * .128; a(B(.055, .035, .06, x, .832, .02), bl); a(U([[x, .845, .05], [x + .01, .86, .09], [x + .02, .84, .13]], .007, 6, 5), bl); } a(B(.66, .012, .035, 1.12, .824, -.06), al, 1); a(C(.034, .03, 1.44, .832, -.045, 'y', 14), bl); a(B(.05, .34, .30, 1.575, .58, 0), 0x25272a); for (const [y, z, q] of [[.66, 0, .075], [.52, .10, .06], [.50, -.10, .085]]) a(C(q, .035, 1.615, y, z, 'x', 20), al, 1);
     // dolot: kolektor po lewej, przepustnica i rura do intercoolera
