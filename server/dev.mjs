@@ -6,7 +6,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import worker from './worker.js';
 export async function api(port = 0, file = ':memory:') {
-  const db = new DatabaseSync(file); db.exec(fs.readFileSync(path.join(import.meta.dirname, 'schema.sql'), 'utf8'));
+  const db = new DatabaseSync(file); db.exec(fs.readFileSync(path.join(import.meta.dirname, 'schema.sql'), 'utf8')); if (!db.prepare('PRAGMA table_info(konta)').all().some(c => c.name === 'admin')) db.exec('ALTER TABLE konta ADD COLUMN admin INTEGER NOT NULL DEFAULT 0');
   const DB = { prepare: sql => { const st = db.prepare(sql), w = a => ({ bind: (...v) => w(v), first: async () => st.get(...a) ?? null, all: async () => ({ results: st.all(...a) }), run: async () => ({ meta: { changes: st.run(...a).changes } }) }); return w([]); } }, env = { DB, ORIGINS: 'http://127.0.0.1:*,http://localhost:*' }, o = { db, drop: false };
   const srv = http.createServer(async (q, r) => { const b = []; for await (const c of q) b.push(c); const a = await worker.fetch(new Request('http://x/', { method: q.method, headers: q.headers, body: q.method === 'POST' ? Buffer.concat(b) : undefined }), env); if (o.drop) { o.drop = false; q.socket.destroy(); return; } r.writeHead(a.status, Object.fromEntries(a.headers)); r.end(await a.text()); });
   await new Promise(r => srv.listen(port, '127.0.0.1', r)); o.url = 'http://127.0.0.1:' + srv.address().port; o.close = () => { srv.closeAllConnections(); srv.close(); db.close(); }; return o;

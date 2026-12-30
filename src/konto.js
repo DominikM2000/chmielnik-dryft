@@ -2,14 +2,14 @@
 // Gra zawsze czyta i zapisuje localStorage; konto tylko dosyła zmiany na serwer i dolicza to, co wpadło na innym urządzeniu
 const Konto = {
   // adres serwera; pusty = menu nie wspomina o kontach. Lokalnie i w testach adres z gruz.api
-  URL: 'https://chmielnik-konta.chmielnik-dryft.workers.dev', API: '', mail: '', tok: '', rev: 0, base: null, sent: null, busy: false, form: false,
+  URL: 'https://chmielnik-konta.chmielnik-dryft.workers.dev', API: '', mail: '', tok: '', rev: 0, base: null, sent: null, busy: false, form: false, admin: false,
   KOM: { zajete: 'Na ten e-mail jest już konto. Zaloguj się albo wpisz inny.', haslo: 'Zły e-mail albo hasło.', mail: 'E-mail musi mieć małpę, np. 1@test.pl.', limit: 'Za dużo prób. Spróbuj za 15 minut.', siec: 'Nie ma połączenia z serwerem kont. Spróbuj za chwilę.', sesja: 'Zaloguj się jeszcze raz.' },
   init() {
-    if (!(this.API = Top.SUF ? store('api') || '' : this.URL)) return; const s = store('konto') || {}; if (typeof s.mail === 'string') Object.assign(this, { mail: s.mail, tok: s.tok || '', rev: s.rev | 0, base: s.base || null, sent: s.sent || null });
+    if (!(this.API = Top.SUF ? store('api') || '' : this.URL)) return; const s = store('konto') || {}; if (typeof s.mail === 'string') Object.assign(this, { mail: s.mail, tok: s.tok || '', rev: s.rev | 0, base: s.base || null, sent: s.sent || null, admin: s.admin === true });
     const b = this.box = document.createElement('div'); b.id = 'konto'; $('side').querySelector('h1').after(b); this.draw(); if (this.tok) this.pull();
     setInterval(() => this.tick(), 5000); for (const n of ['pagehide', 'visibilitychange']) addEventListener(n, () => { if (n === 'pagehide' || document.hidden) this.push(true); }); addEventListener('online', () => this.pull());
   },
-  keep() { store('konto', { mail: this.mail, tok: this.tok, rev: this.rev, base: this.base, sent: this.sent }); },
+  keep() { store('konto', { mail: this.mail, tok: this.tok, rev: this.rev, base: this.base, sent: this.sent, admin: this.admin }); },
   // ---------- postęp gracza
   now() { return { uid: Top.uid, nick: cfg.nick || '', look: Look.pack(), szafa: Szafa.pack(), best: score.best, kasa: Story.cash, st: { ...Story.st }, waha: { f: Math.round(Fuel.f * 1000) / 1000, u: Fuel.used }, paka: { d: Paka.day, n: Paka.n, j: Paka.job } }; },
   fresh() { return { uid: '', nick: '', best: 0, kasa: 0, st: {}, waha: null, paka: null }; },
@@ -27,7 +27,7 @@ const Konto = {
   meet(s) {
     if (this.sent && s.pid === this.sent.pid) this.base = this.sent.data; // mój poprzedni zapis doszedł, tylko odpowiedź zginęła
     else if (s.rev !== this.rev) { const d = this.base ? this.mix(this.base, this.now(), s.data) : s.data; this.put(d); this.base = s.data; }
-    this.rev = s.rev; this.sent = null; this.keep();
+    this.rev = s.rev; this.sent = null; if ('admin' in s) this.admin = s.admin === true; this.keep();
   },
   // ---------- serwer
   async ask(q, keepalive = false) {
@@ -57,17 +57,17 @@ const Konto = {
       const key = await this.key(mail, pass), pid = this.pid(), data = this.now(), o = await this.ask(op === 'nowe' ? { op, mail, key, data, pid } : { op, mail, key }), back = this.mail === mail && this.base;
       if (op === 'nowe') { store('gosc', null); this.base = data; this.rev = o.rev; this.sent = null; } // postęp gościa przechodzi na nowe konto
       else if (back) { this.tok = o.tok; this.meet(o); } else { if (!this.mail) store('gosc', data); this.put(o.data); this.base = o.data; this.rev = o.rev; this.sent = null; }
-      this.mail = mail; this.tok = o.tok; this.lost = this.form = false; this.keep(); Szafa.draw(); return '';
+      this.mail = mail; this.tok = o.tok; this.admin = o.admin === true; this.lost = this.form = false; this.keep(); Szafa.draw(); return '';
     } catch (e) { return this.KOM[e.code] || 'Serwer kont ma problem. Spróbuj za chwilę.'; } finally { this.busy = false; this.draw(); }
   },
   async leave() {
     if (this.busy) return 'Chwila, trwa zapis. Spróbuj jeszcze raz.'; if (this.tok) { bankDrift(); await this.push(); if (this.dirty) return 'Nie mogę zapisać wyników na koncie, więc nie wylogowuję. Sprawdź internet.'; this.ask({ op: 'wyloguj', tok: this.tok }).catch(() => { }); }
-    this.mail = this.tok = ''; this.base = this.sent = null; this.rev = 0; this.lost = this.form = false; store('konto', null); this.put(store('gosc') || this.fresh()); store('gosc', null); this.draw(); return '';
+    this.mail = this.tok = ''; this.admin = Admin.open = false; this.base = this.sent = null; this.rev = 0; this.lost = this.form = false; store('konto', null); this.put(store('gosc') || this.fresh()); store('gosc', null); this.draw(); return '';
   },
   // ---------- menu
   draw() {
-    const b = this.box; if (!b) return; const old = b.querySelector('form'); if (this.form && old) return; b.replaceChildren(); const mk = (t, p, o = {}) => { const e = Object.assign(document.createElement(t), o); p.append(e); return e; };
-    if (this.tok) { mk('span', b, { textContent: this.mail }); mk('small', b, { textContent: this.lost ? 'Brak połączenia, wyniki czekają na zapis' : 'Wyniki zapisane na koncie' }); const q = mk('button', b, { type: 'button', textContent: 'Wyloguj' }); q.onclick = async () => { q.disabled = true; $('err').textContent = await this.leave(); q.disabled = false; }; return; }
+    const b = this.box; if (!b) return; const old = b.querySelector('form'); if ((this.form || this.tok && Admin.open && this.admin) && old) return; b.replaceChildren(); const mk = (t, p, o = {}) => { const e = Object.assign(document.createElement(t), o); p.append(e); return e; };
+    if (this.tok) { mk('span', b, { textContent: this.mail + (this.admin ? ' (admin)' : '') }); mk('small', b, { textContent: this.lost ? 'Brak połączenia, wyniki czekają na zapis' : 'Wyniki zapisane na koncie' }); const q = mk('button', b, { type: 'button', textContent: 'Wyloguj' }); q.onclick = async () => { q.disabled = true; $('err').textContent = await this.leave(); q.disabled = false; }; if (this.admin) Admin.menu(b, mk); return; }
     if (!this.form) { mk('span', b, { textContent: this.mail ? 'Zaloguj się jeszcze raz' : 'Grasz bez konta' }); mk('small', b, { textContent: this.mail || 'Wyniki są tylko na tym urządzeniu' }); mk('button', b, { type: 'button', textContent: 'Zaloguj się' }).onclick = () => { this.form = true; this.draw(); b.querySelector('input').focus(); }; return; }
     const f = mk('form', b), i = mk('input', f, { type: 'text', inputMode: 'email', name: 'username', autocomplete: 'username', placeholder: 'E-mail, np. 1@test.pl', maxLength: 80, value: this.mail }), p = mk('input', f, { type: 'password', name: 'password', autocomplete: 'current-password', placeholder: 'Hasło', maxLength: 100 }); i.setAttribute('aria-label', 'E-mail'); i.autocapitalize = 'off'; i.spellcheck = false; p.setAttribute('aria-label', 'Hasło');
     const L = mk('button', f, { type: 'submit', textContent: 'Zaloguj' }), N = mk('button', f, { type: 'button', textContent: 'Załóż konto' }), x = mk('button', f, { type: 'button', textContent: 'Anuluj' }), m = mk('p', f, { role: 'alert' }); mk('small', f, { textContent: 'E-mail może być zmyślony. Zapamiętaj hasło, bo nie da się go odzyskać, i nie podawaj hasła do prawdziwej poczty.' });

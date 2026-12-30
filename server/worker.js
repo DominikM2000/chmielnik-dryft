@@ -16,8 +16,8 @@ const keyOf = v => { if (typeof v !== 'string' || !/^[0-9a-f]{64}$/.test(v)) thr
 const dataOf = v => { if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Err('dane', 400); const s = JSON.stringify(v); if (s.length > MAXDATA) throw new Err('dane', 413); return s; };
 const pidOf = v => typeof v === 'string' ? v.slice(0, 40) : '';
 async function session(db, mail, now) { const t = rnd(32); await db.prepare('INSERT INTO sesje (tok, mail, koniec) VALUES (?1, ?2, ?3)').bind(await sha(t), mail, now + LIFE).run(); return t; }
-async function who(db, tok, now) { const r = typeof tok === 'string' && await db.prepare('SELECT k.mail, k.data, k.rev, k.pid FROM sesje s JOIN konta k ON k.mail = s.mail WHERE s.tok = ?1 AND s.koniec > ?2').bind(await sha(tok), now).first(); if (!r) throw new Err('sesja', 401); return r; }
-const state = r => ({ mail: r.mail, rev: r.rev, pid: r.pid, data: JSON.parse(r.data) });
+async function who(db, tok, now) { const r = typeof tok === 'string' && await db.prepare('SELECT k.mail, k.data, k.rev, k.pid, k.admin FROM sesje s JOIN konta k ON k.mail = s.mail WHERE s.tok = ?1 AND s.koniec > ?2').bind(await sha(tok), now).first(); if (!r) throw new Err('sesja', 401); return r; }
+const state = r => ({ mail: r.mail, rev: r.rev, pid: r.pid, admin: !!r.admin, data: JSON.parse(r.data) });
 
 const OPS = {
   async nowe(db, q, ip, now) {
@@ -35,6 +35,11 @@ const OPS = {
   async zapisz(db, q, ip, now) {
     const u = await who(db, q.tok, now), r = await db.prepare('UPDATE konta SET data = ?1, pid = ?2, rev = rev + 1 WHERE mail = ?3 AND rev = ?4 RETURNING rev').bind(dataOf(q.data), pidOf(q.pid), u.mail, q.rev | 0).first();
     if (!r) throw new Err('stare', 409, state(await who(db, q.tok, now))); return { rev: r.rev };
+  },
+  // admin nadaje i zabiera uprawnienia innym kontom; pierwszego ustawia właściciel bazy: UPDATE konta SET admin = 1 WHERE mail = '...'
+  async nadaj(db, q, ip, now) {
+    const u = await who(db, q.tok, now), mail = mailOf(q.mail); if (!u.admin) throw new Err('admin', 403); if (mail === u.mail) throw new Err('sam', 400);
+    const r = await db.prepare('UPDATE konta SET admin = ?1 WHERE mail = ?2 RETURNING mail').bind(q.on === true ? 1 : 0, mail).first(); if (!r) throw new Err('brak', 404); return { mail, admin: q.on === true };
   },
   async wyloguj(db, q) { await db.prepare('DELETE FROM sesje WHERE tok = ?1').bind(await sha(String(q.tok))).run(); return {}; }
 };
