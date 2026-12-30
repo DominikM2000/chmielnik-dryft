@@ -19,12 +19,12 @@ try {
   ok(await A.run('return Story.cash===MISJE[0].pay&&!Story.next.length'), 'payout once, mission done'); await sleep(1500); ok(!await A.run('return !!Story.cut'), 'finished mission does not restart');
   const late = await A.run('return R.info.programs.slice(P0).filter(p=>!/^depth/.test(p.name)&&!/Depth/.test(p.name)).map(p=>p.name)'); console.log('INFO new shader programs since start of play:', JSON.stringify(late), 'during first scene', prog - await A.run('return P0'));
   await A.cmd('Page.reload'); await sleep(500); let r = false; for (let i = 0; i < 120 && !r; i++) { await sleep(250); try { r = await A.run('return !!window.READY'); } catch { } } ok(r && await A.run('return Story.cash===5000&&Story.kh.firstChild.textContent.replace(/\\s/g,"")==="5000zł"&&Story.st.klub===2'), 'money and progress survive a reload');
-  // earnings: 100 points = 1 zl, at most 500 zl per drift, 500 zl per escape, nothing for a lost drift or being caught
+  // earnings: 100 points = 1 zl, at most 500 zl per drift, 500 zl per escape, nothing for a lost drift; fines take money, below zero if needed
   const gain = code => A.run(`const c=Story.cash;${code};return Story.cash-c`);
   ok(await gain('score.cur=2250;bankDrift()') === 22 && await gain('score.cur=99;bankDrift()') === 0 && await gain('score.cur=9e5;bankDrift()') === 500, 'drift pays 1 zl per 100 points, capped at 500');
   ok(await gain('score.cur=5000;score.hold=1.4;breakDrift()') === 0, 'lost drift pays nothing');
   ok(await gain('const u=Cop.units[0];Cop.start(u,"x");Cop.flee(u,"x");Cop.gone(u,u.own);Cop.free(u)') === 500 && await A.run('return $("toast").textContent.startsWith("+500 zł. Policja zgubiona")'), 'escaping the police pays 500');
-  ok(await gain('const u=Cop.units[0];Cop.start(u,"x");Cop.leave(u);Cop.free(u);Cop.fine(Cop.CAUGHT,"x")') === 0, 'no escape, no pay; fines do not touch the money'); ok(await A.run('return store("misje").kasa===Story.cash'), 'earnings are saved at once');
+  ok(await gain('const u=Cop.units[0];Cop.start(u,"x");Cop.leave(u);Cop.free(u);Cop.fine(Cop.CAUGHT,"x")') === -1500, 'no escape, no pay; being caught costs 1500'); ok(await A.run('return store("misje").kasa===Story.cash'), 'earnings are saved at once');
   ok(!A.errors.length, 'no page errors ' + A.errors.join('\n'));
 } finally { await A.close(); site.close(); }
 process.exitCode = bad ? 1 : 0;

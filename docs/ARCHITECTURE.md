@@ -13,8 +13,10 @@ Static site on GitHub Pages: plain JavaScript and three.js, no bundler, no packa
 | `src/gfx.js`, `src/car-model.js` | rendering helpers, reflections, car models |
 | `src/ui.js`, `src/touch.js`, `src/gps.js`, `src/board.js` | menu and HUD, touch controls, phone and map, player table |
 | `src/audio.js` | synthesized sound |
-| `src/cop.js` | police cars: patrol, chase, fines |
-| `src/story.js` | missions: marker, goal navigation, cutscene player, jointed figures, money |
+| `src/cop.js`, `src/cop-model.js` | police: three cars, each on its own loop over every main road (position depends only on the clock), chase, fines; car models |
+| `src/fuel.js` | fuel tank, consumption, petrol station, reserve warning and route, restart service |
+| `src/story.js` | missions: marker, goal navigation, cutscene player (beats may ask a question with two answers or run timed events), jointed figures, money |
+| `src/kurier.js` | two courier jobs with a random house as the goal: Young Pawel at Delikatesy (scene, 5000 zl, twice a calendar day) and the carport (question box, 300 zl, no limit); sculpted heads, dogs, carport, clothes rack |
 | `src/misje.js` | mission content only: places, cast, dialogue, shots. Add new missions here |
 | `vendor/` | three.js bundle and assets packed as scripts (about 32 MB compressed) |
 
@@ -27,7 +29,7 @@ One `requestAnimationFrame` loop. Physics runs in fixed 1/240 s steps. Frame tim
 - Collisions: the client that detects a hit computes it for both cars and sends the other one its impulse.
 - Room settings (time, surface, snow) belong to whoever has been in the room longest.
 - A player silent for 9 s is removed. Time when our own page was frozen does not count.
-- Leaderboard: a retained MQTT message merged by every client.
+- Leaderboard: a retained MQTT message merged by every client. The cash ranking (`kasa2`) stores a timestamp per entry and the newest one wins, because money can go down; `kasa` (v44–45) is only read.
 
 There is no authentication or encryption: anyone who knows the topic can read or send messages, including voice and scores.
 

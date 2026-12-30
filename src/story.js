@@ -29,7 +29,7 @@ class Actor {
     if (this.to) { const [x, z, yaw, v] = this.to, dx = x - this.x, dz = z - this.z, d = Math.hypot(dx, dz); if (d < .05) { turn(yaw); if (Math.abs(Cop.wrap(yaw - this.yaw)) < .02) this.to = null; } else { const s = Math.min(d, v * dt); this.x += dx / d * s; this.z += dz / d * s; turn(Math.atan2(-dz, dx)); w = 1; this.ph += dt * v * 4.2; } }
     for (let i = 0; i < 8; i++) c[i] += (this.t[i] - c[i]) * q; this.sw = (this.sw || 0) + (w - (this.sw || 0)) * q; const sw = Math.sin(this.ph) * .55 * this.sw, J = this.J, br = Math.sin(T0 * 2.1 + this.o.h * 9) * .012;
     [J.l, J.r].forEach((j, i) => { const k = i * 3, s = i ? 1 : -1; j.a.rotation.set(-s * c[k + 1], 0, c[k] - s * sw * .7); j.e.rotation.z = c[k + 2]; j.t.rotation.z = this.o.seat ? 1.35 : s * sw + (this.kick ? Math.sin(T0 * 11 + i * 3) * .5 : 0); j.k.rotation.z = this.o.seat ? -1.2 : -Math.max(0, -Math.cos(this.ph) * s) * .7 * this.sw - (this.kick ? .4 : 0); });
-    this.body.rotation.z = -c[6] + br; this.head.rotation.z = -c[7]; this.g.position.set(this.x, (this.y0 ?? World.ground(this.x, this.z)) + this.up, this.z); this.g.rotation.y = this.yaw;
+    this.body.rotation.z = -c[6] + br; this.head.rotation.z = -c[7]; this.g.position.set(this.x, (this.y0 ?? World.ground(this.x, this.z)) + this.up, this.z); this.g.rotation.y = this.yaw; if (this.post) this.post(dt);
   }
 }
 
@@ -37,17 +37,17 @@ const lerp3 = ([a, b], k) => a.map((v, i) => lerp(v, b[i], k));
 const Story = {
   cut: null, cars: [], st: {}, cash: 0, near: 0, gt: 9,
   init() {
-    const s = store('misje') || {}; this.cash = clamp(Math.round(+s.kasa) || 0, 0, 1e9); for (const m of MISJE) this.st[m.id] = clamp(s.st?.[m.id] | 0, 0, m.steps.length);
+    const s = store('misje') || {}; this.cash = clamp(r2(+s.kasa) || 0, -1e9, 1e9); /* można mieć minus */ for (const m of MISJE) this.st[m.id] = clamp(s.st?.[m.id] | 0, 0, m.steps.length);
     const g = this.mark = new T.Group(), M = o => new T.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }); g.add(new T.Mesh(new T.CylinderGeometry(3.4, 3.4, 5, 40, 1, true).translate(0, 2.2, 0), M(.10)), new T.Mesh(new T.TorusGeometry(3.4, .09, 8, 48).rotateX(Math.PI / 2).translate(0, .15, 0), M(.8))); g.visible = false; scene.add(g);
     // ludziki i rekwizyty powstają od razu, żeby ich shadery policzyły się za ekranem ładowania
     this.A = {}; for (const m of MISJE) for (const p of m.steps) { p.A = {}; for (const k in p.cast) p.A[k] = new Actor(p.cast[k]); for (const k in p.cars || {}) p.cars[k].u = this.car(p.cars[k].cfg, p.cars[k].police); if (p.build) { p.set = new T.Group(); p.build(p.set, this.frame(p)); p.set.visible = false; scene.add(p.set); } }
-    const el = (id, h = '') => { const e = document.createElement('div'); e.id = id; e.innerHTML = h; document.body.append(e); return e; }; this.box = el('cut', '<i></i><i></i><h2></h2><p><b></b><span></span></p><button type="button">Pomiń</button>'); this.box.hidden = true; this.box.lastChild.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); this.end(); };
-    addEventListener('keydown', e => { if (!this.cut) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && ['Enter', 'Space', 'Escape'].includes(e.code)) this.end(); }, true);
+    const el = (id, h = '') => { const e = document.createElement('div'); e.id = id; e.innerHTML = h; document.body.append(e); return e; }; this.box = el('cut', '<i></i><i></i><h2></h2><p><b></b><span></span></p><div hidden><button type="button"></button><button type="button"></button></div><button type="button">Pomiń</button>'); this.box.hidden = true; this.box.lastChild.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); this.skip(); }; [...this.box.children[4].children].forEach((b, i) => b.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); this.pick(i); });
+    addEventListener('keydown', e => { if (!this.cut) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (this.cut.b.ask) { const i = [keys.yes, keys.no].indexOf(e.code); this.pick(i < 0 ? ['Digit1', 'Digit2'].indexOf(e.code) : i); } else if (['Enter', 'Space', 'Escape'].includes(e.code)) this.skip(); }, true);
     this.kh = $('kasa'); this.sh = this.cash; if (!TOUCH) $('gta').prepend($('log'), $('chatin')); /* czat zawsze nad mapką, ile by wierszy nie miały rankingi */ this.show();
   },
-  save() { store('misje', { kasa: this.cash, st: this.st }); }, show() { this.kh.firstChild.textContent = this.sh.toLocaleString('pl') + ' zł'; },
-  // licznik dolicza kwotę na oczach gracza, a pod spodem wyskakuje, ile wpadło
-  gain(n) { this.cash = clamp(this.cash + n, 0, 1e9); this.save(); Rich.mine(this.cash); const e = this.kh.lastChild; e.textContent = '+' + n.toLocaleString('pl') + ' zł'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
+  save() { store('misje', { kasa: this.cash, st: this.st }); }, show() { this.kh.firstChild.textContent = zl(this.sh === this.cash ? this.sh : Math.round(this.sh)); this.kh.classList.toggle('minus', this.cash < 0); },
+  // licznik dolicza kwotę na oczach gracza, a pod spodem wyskakuje, ile wpadło albo ubyło (mandat, waha)
+  gain(n) { n = r2(n); this.cash = clamp(r2(this.cash + n), -1e9, 1e9); this.save(); Rich.mine(this.cash); const e = this.kh.lastChild; e.textContent = (n < 0 ? '−' : '+') + zl(Math.abs(n)); e.classList.toggle('minus', n < 0); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
   // stawki: tyle punktów driftu za 1 zł, najwięcej zł za jeden drift (żeby bączki na parkingu nie robiły milionera), zł za zgubienie policji
   PTS: 100, MAXD: 500, ESC: 500, drift(q) { this.earn(Math.min(this.MAXD, Math.floor(q / this.PTS))); },
   earn(n) { if (n > 0) this.gain(n); },
@@ -56,12 +56,12 @@ const Story = {
   frame(p) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); return (x, z) => [p.o[0] + x * c + z * s, p.o[1] - x * s + z * c]; },
   get next() { return MISJE.flatMap(m => m.steps[this.st[m.id]] ? [{ m, p: m.steps[this.st[m.id]], i: this.st[m.id] }] : []); },
   get now() { return this.next.find(q => q.i > 0); }, // misja w toku: do niej prowadzi nawigacja
-  goal() { const q = this.now; return q && Gps.path ? q.p.goal + ', ' + Gps.km(Gps.len) : ''; },
+  goal() { const q = this.now; return q && !Paka.job && Gps.path ? q.p.goal + ', ' + Gps.km(Gps.len) : ''; },
   dots(f) { for (const q of this.next) f(q.p.at[0], q.p.at[1], q.p.goal || q.m.name); },
   tick(dt) {
-    if (this.sh !== this.cash) { const d = this.cash - this.sh; this.sh += Math.sign(d) * Math.min(Math.abs(d), Math.ceil(Math.abs(d) * Math.min(1, dt * 5))); this.show(); }
+    if (this.sh !== this.cash) { const d = this.cash - this.sh, k = Math.ceil(Math.abs(d) * Math.min(1, dt * 5)); this.sh = Math.abs(d) <= k ? this.cash : this.sh + Math.sign(d) * k; this.show(); }
     if (this.cut) { this.play(dt); return; } let b = null, bd = 1e9; for (const q of this.next) { const d = Math.hypot(q.p.at[0] - me.x, q.p.at[1] - me.z); if (d < bd) { bd = d; b = q; } } const M = this.mark; M.visible = !!b && bd < 500; if (M.visible) { M.position.set(b.p.at[0], World.ground(...b.p.at), b.p.at[1]); const k = 1 + Math.sin(T0 * 3) * .04; M.scale.set(k, 1, k); }
-    const w = this.now; if (w && Gps.to === null && (this.gt += dt) > .7) { this.gt = 0; Gps.path = Gps.route(me.x, me.z, ...w.p.at); Gps.len = Gps.path ? Gps.path.reduce((a, p, i, l) => i ? a + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0, 0) : 0; }
+    const w = this.now; if (w && !Fuel.low && !Paka.job && Gps.to === null && (this.gt += dt) > .7) { this.gt = 0; Gps.path = Gps.route(me.x, me.z, ...w.p.at); Gps.len = Gps.path ? Gps.path.reduce((a, p, i, l) => i ? a + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0, 0) : 0; }
     if (!playing || !b || bd > 45) { this.hint = null; this.near = 0; return; } if (this.hint !== b.p) { this.hint = b.p; UI.toast('Misja: ' + b.m.name + '. Zatrzymaj się w żółtym kole.', 5000); }
     if (bd < 5 && me.speed < 1.5 && !me.wreck && !me.tum) { this.near += dt; if (this.near > .5) { this.near = 0; if (Cop.mine) { UI.toast('Najpierw pozbądź się policji.', 3000); this.near = -4; } else this.start(b); } } else this.near = Math.min(this.near, 0);
   },
@@ -73,20 +73,27 @@ const Story = {
     for (const k in p.cars || {}) { const r = p.cars[k], u = r.u; u.ph = r.police ? 1 : 0; u.mv = null; u.hold = null; u.car.tr = null; this.cars.push(u); S.C[k] = { u, go: (a, b, t) => { u.mv = { a: F(...a), b: F(...b), T: t, t: 0 }; }, at: (x, z, yaw) => { u.mv = null; u.hold = [...F(x, z), p.yaw + yaw]; }, hide: () => { u.mv = u.hold = null; } }; }
     if (p.set) p.set.visible = true; this.step();
   },
+  // pytanie w scence: gracz wybiera jedną z dwóch odpowiedzi, a odpowiedź może puścić dalszy ciąg przez go()
+  pick(i) { const c = this.cut; if (!c || !c.b.ask || c.t < .35 || !c.b.ask[i]) return; c.b.ask[i][1](c.S); },
+  go(beats) { const c = this.cut; c.bs = beats; c.i = -1; this.step(); },
+  // Pomiń: do najbliższego pytania, a jak go nie ma, to do końca scenki
+  skip() { const c = this.cut; if (!c || c.b.ask) return; const j = (c.bs || c.p.beats).findIndex((b, k) => k > c.i && b.ask); if (j < 0) this.end(); else { c.i = j - 1; this.step(); } },
   step() {
-    const c = this.cut, b = c.p.beats[++c.i]; if (!b) { this.end(); return; } c.t = 0; c.b = b; if (b.do) b.do(c.S); const e = this.box, say = b.say || ''; e.children[2].textContent = b.cap || ''; e.children[3].hidden = !say; e.children[3].children[0].textContent = b.who ? b.who + ': ' : ''; e.children[3].children[1].textContent = say; e.classList.toggle('dark', !!b.dark); c.d = b.t || 1.2 + say.length * .07;
+    const c = this.cut, b = (c.bs || c.p.beats)[++c.i]; if (!b) { this.end(); return; } c.t = 0; c.b = b; c.ev = 0; { const q = this.box.children[4]; q.hidden = !b.ask; this.box.lastChild.hidden = !!b.ask; if (b.ask) b.ask.forEach(([t], i) => q.children[i].textContent = t + (TOUCH ? '' : ' (' + keyName(keys[i ? 'no' : 'yes']) + ')')); } if (b.do) b.do(c.S); const e = this.box, say = b.say || ''; e.children[2].textContent = b.cap || ''; e.children[3].hidden = !say; e.children[3].children[0].textContent = b.who ? b.who + ': ' : ''; e.children[3].children[1].textContent = say; e.classList.toggle('dark', !!b.dark); c.d = b.t || 1.2 + say.length * .07; c.td = Math.min(c.d, .4 + say.length * .055);
   },
   play(dt) {
-    const c = this.cut; me.vx = me.vz = me.r = 0; for (const k in c.p.A) c.p.A[k].tick(dt); const now = performance.now();
+    const c = this.cut; me.vx = me.vz = me.r = 0; for (const k in c.p.A) c.p.A[k].tick(dt); if (c.p.tick) c.p.tick(dt, c); const now = performance.now();
     for (const u of this.cars) { let v = 0; if (u.mv) { const m = u.mv; m.t = Math.min(m.t + dt, m.T); const k = m.t / m.T, e = k * k * (3 - 2 * k), dx = m.b[0] - m.a[0], dz = m.b[1] - m.a[1]; v = Math.hypot(dx, dz) * 6 * k * (1 - k) / m.T; u.hold = [m.a[0] + dx * e, m.a[1] + dz * e, Math.atan2(-dz, dx)]; } if (!u.hold) { u.m.root.visible = false; continue; } Cop.put(u, ...u.hold, v, 0, 0, u.mv && u.mv.t > u.mv.T * .55 ? 1 : 0); updOther(u, dt, 0); if (u.ph) Cop.flash(u, now, true, Math.hypot(u.car.x - cam.position.x, u.car.z - cam.position.z)); }
-    c.t += dt; if (c.t >= c.d) this.step();
+    c.t += dt; const E = c.b.ev; while (E && E[c.ev] && c.t >= E[c.ev][0]) E[c.ev++][1](c.S); if (c.t >= c.d && !c.b.ask) this.step();
   },
+  // od jakiej wysokości liczy się ujęcie: ziemia w środku scenki albo pod postacią (on)
+  floor(c) { const a = c.b.on && c.p.A[c.b.on]; return a ? World.ground(a.x, a.z) : World.ground(...c.p.o); },
   // kamera ujęcia: cam = [skąd, dokąd], look = na co (też może jechać); wysokość liczona od ziemi w środku scenki
-  shoot() { const c = this.cut, b = c.b, k = sstep(0, 1, clamp(c.t / c.d, 0, 1)), y0 = World.ground(...c.p.o), at = l => { const [a, z] = Array.isArray(l[0]) ? l : [l, l], x = i => lerp(a[i], z[i], k), q = c.F(x(0), x(2)); return V3(q[0], y0 + x(1), q[1]); }; if (b.cam) { const p = at(b.cam); p.y = Math.max(p.y, World.ground(p.x, p.z) + .25); cam.position.copy(p); cam.lookAt(at(b.look)); cam.fov = b.fov || 45; cam.updateProjectionMatrix(); } },
+  shoot() { const c = this.cut, b = c.b, k = sstep(0, 1, clamp(c.t / c.d, 0, 1)), y0 = this.floor(c), at = l => { const [a, z] = Array.isArray(l[0]) ? l : [l, l], x = i => lerp(a[i], z[i], k), q = c.F(x(0), x(2)); return V3(q[0], y0 + x(1), q[1]); }; if (b.cam) { const p = at(b.cam); p.y = Math.max(p.y, World.ground(p.x, p.z) + .25); cam.position.copy(p); cam.lookAt(at(b.look)); cam.fov = b.fov || 45; cam.updateProjectionMatrix(); } },
   // doświetlenie twarzy: lampka z kabiny, bo i tak jest w grze (nowe światło = nowe shadery i przycinka)
-  light() { const l = Lt.cab, b = this.cut.b; if (!b.cam) return; const a = Array.isArray(b.look[0]) ? lerp3(b.look, sstep(0, 1, clamp(this.cut.t / this.cut.d, 0, 1))) : b.look, q = this.cut.F(a[0], a[2]), y0 = World.ground(...this.cut.p.o), p = V3(q[0], y0 + a[1] + .7, q[1]), d = cam.position.distanceTo(p); p.lerp(cam.position, Math.min(.9, 1.7 / d)); l.position.copy(p); l.distance = 7; l.color.setHex(0xffe4d0); l.intensity = TIMES[cfg.time].lamp ? 5 : 0; },
+  light() { const l = Lt.cab, b = this.cut.b; if (!b.cam) return; const a = Array.isArray(b.look[0]) ? lerp3(b.look, sstep(0, 1, clamp(this.cut.t / this.cut.d, 0, 1))) : b.look, q = this.cut.F(a[0], a[2]), y0 = this.floor(this.cut), p = V3(q[0], y0 + a[1] + .7, q[1]), d = cam.position.distanceTo(p); p.lerp(cam.position, Math.min(.9, 1.7 / d)); l.position.copy(p); l.distance = 7; l.color.setHex(0xffe4d0); l.intensity = TIMES[cfg.time].lamp ? 5 : this.cut.p.lum || 0; },
   end() {
-    const c = this.cut; if (!c) return; this.cut = null; Lt.cab.distance = c.ld; Lt.cab.color.setHex(0xffa468); for (const k in c.p.A) c.p.A[k].hide(); for (const u of this.cars) { u.m.root.visible = false; u.ph = 0; u.lit = 0; } this.cars = []; if (c.p.set) c.p.set.visible = false; document.body.classList.remove('cut'); this.box.hidden = true; this.box.classList.remove('dark'); camMode = c.cam; Cine.p = null; cs.p.y = 0; acts = {};
+    const c = this.cut; if (!c) return; this.cut = null; Lt.cab.distance = c.ld; Lt.cab.color.setHex(0xffa468); for (const k in c.p.A) c.p.A[k].hide(); for (const u of this.cars) { u.m.root.visible = false; u.ph = 0; u.lit = 0; } this.cars = []; if (c.p.set) c.p.set.visible = false; document.body.classList.remove('cut'); this.box.hidden = true; this.box.classList.remove('dark'); camMode = c.cam; Cine.p = null; cs.p.y = 0; acts = {}; if (c.p.done) { c.p.done(); return; }
     const { m, i } = c.q; this.st[m.id] = i + 1; this.gt = 9; Gps.path = null; if (m.steps[i + 1]) { this.save(); UI.toast('Nowy cel: ' + m.steps[i + 1].goal + '. Jedź fioletową linią.', 6000); } else { this.pay(m.pay, 'Misja „' + m.name + '” zaliczona!'); if (Snd.ac) Snd.gong(); }
   }
 };

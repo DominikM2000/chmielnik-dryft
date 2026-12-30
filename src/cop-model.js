@@ -24,6 +24,8 @@ const CopCar = {
   // zaokrąglenie łamanej
   soft(P, n) { for (; n--;) { const Q = [P[0]]; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1]; if (i) Q.push(a.map((v, k) => v * .8 + b[k] * .2)); if (i < P.length - 2) Q.push(a.map((v, k) => v * .2 + b[k] * .8)); } Q.push(P[P.length - 1]); P = Q; } return P; },
   // ---------- blachy
+  // radiowozów jest kilka, ale kształt, obrazek i koła powstają raz na rodzaj
+  memo: {}, once(k, f) { return this.memo[k] ||= f(); },
   shell(D) {
     const [ar, ay] = D.arch, wb = D.geo.wb / 2, L = this.soft(D.top, 2), st = [];
     for (let i = 0; i < L.length - 1; i++) { const [x0, y0] = L[i], [x1, y1] = L[i + 1], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / .06)); for (let k = 0; k < n; k++) st.push([x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n]); } st.push(L[L.length - 1]);
@@ -124,7 +126,7 @@ const CopCar = {
   },
   // lakier jak w innych autach (brud, śnieg, odbicia), kolor z obrazka; ciemne pola to szyby albo plastik
   mat(kind, tex) {
-    const D = this.SP[kind], m = CarModel.paint(D.col, 0, D.geo.wb, tex.rustD), old = m.onBeforeCompile; m.map = this.skin(kind); m.metalness = D.metal; m.clearcoat = .55; m.envMapIntensity = .8; m.userData.u.uDirt.value = kind === 't4' ? .34 : .16;
+    const D = this.SP[kind], m = CarModel.paint(D.col, 0, D.geo.wb, tex.rustD), old = m.onBeforeCompile; m.map = this.once('s' + kind, () => this.skin(kind)); m.metalness = D.metal; m.clearcoat = .55; m.envMapIntensity = .8; m.userData.u.uDirt.value = kind === 't4' ? .34 : .16;
     m.onBeforeCompile = s => {
       old.call(m, s); s.fragmentShader = s.fragmentShader.replace('float gMt;', 'float gMt,gGl;').replace('vec3 op=vO+20.;', 'diffuseColor.rgb=texture2D(map,vMapUv).rgb;float lm=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));gGl=1.-smoothstep(.0032,.0065,lm);float pz=(1.-gGl)*(1.-smoothstep(.022,.040,lm));vec3 op=vO+20.;')
         .replace('gMt=max(dt,max(rs,sw));', 'gMt=max(max(dt*(1.-gGl*.8),pz*.75),max(rs,sw));').replace('float roughnessFactor=mix(roughness,.92,gMt);', 'float roughnessFactor=mix(mix(roughness,.05,gGl),.92,gMt);').replace('float metalnessFactor=metalness*(1.-gMt);', 'float metalnessFactor=metalness*(1.-gMt)*(1.-gGl);');
@@ -154,7 +156,7 @@ const CopCar = {
   },
   // ---------- całe auto, z tymi samymi polami co auta graczy
   build(kind, cfg, tex) {
-    const D = this.SP[kind], root = new T.Group(), body = new T.Group(), S = p => V3(p[0], p[1], p[2]), R = { H: D.H, mid: 0 }; root.add(body); const { g, edge } = this.shell(D), paint = this.mat(kind, tex), pl = new T.MeshStandardMaterial({ color: 0x141517, roughness: .72, side: T.DoubleSide }), hole = new T.MeshStandardMaterial({ color: 0x060607, roughness: 1, side: T.DoubleSide });
+    const D = this.SP[kind], root = new T.Group(), body = new T.Group(), S = p => V3(p[0], p[1], p[2]), R = { H: D.H, mid: 0 }; root.add(body); const { g, edge } = this.once('g' + kind, () => this.shell(D)), paint = this.mat(kind, tex), pl = new T.MeshStandardMaterial({ color: 0x141517, roughness: .72, side: T.DoubleSide }), hole = new T.MeshStandardMaterial({ color: 0x060607, roughness: 1, side: T.DoubleSide });
     const m = { root, body, wheels: [], glass: [], tail: [], head: [], paint, cfg, panels: [], copcar: 1 }, add = (ge, mt, sh = true) => { const q = new T.Mesh(ge, mt); q.castShadow = sh; q.receiveShadow = true; body.add(q); return q; }, dark = [], put = (ge, x, y, z) => { ge.translate(x, y, z); dark.push(ge.index ? ge.toNonIndexed() : ge); };
     m.panels.push(add(g, paint)); add(this.under(D, edge), hole);
     // lampy: świecą same żarówki, klosze są narysowane
@@ -170,7 +172,7 @@ const CopCar = {
     // tablice z przodu i z tyłu
     const pt = new T.MeshStandardMaterial({ map: CarModel.plateTex(D.plate), roughness: .5 }), ph = new T.PlaneGeometry(.52, .114), fx = kind === 't4' ? [2.436, .475] : [2.246, .535], rx = kind === 't4' ? [-2.418, .785, -.03] : [-2.155, .825, -.10]; { const f = new T.Mesh(ph.clone().rotateY(Math.PI / 2), pt); f.position.set(fx[0], fx[1], 0); body.add(f); const q = m.pl = new T.Mesh(ph.clone().rotateY(-Math.PI / 2), pt); q.position.set(rx[0], rx[1], 0); q.rotation.z = rx[2]; body.add(q); }
     this.lamps(kind, D, m, dark); add(T.mergeGeometries(dark.map(q => { const o = new T.BufferGeometry(); o.setAttribute('position', q.attributes.position); o.setAttribute('normal', q.attributes.normal); return o; })), pl);
-    const W = this.wheel(kind), tyre = new T.MeshStandardMaterial({ color: 0x131314, roughness: .92 }); for (const [x, z] of [[1, -1], [1, 1], [-1, -1], [-1, 1]]) { const st = new T.Group(), sp = new T.Group(), fl = new T.Group(); st.position.set(x * D.geo.wb / 2, .322, z * D.geo.tr / 2); if (z < 0) fl.rotation.y = Math.PI; for (const [ge, mt] of [[W.ty, tyre], [W.rim, W.rm]]) { const q = new T.Mesh(ge, mt); q.castShadow = true; fl.add(q); } sp.add(fl); st.add(sp); root.add(st); st.userData = { sp, y: .322 }; m.wheels.push(st); }
+    const W = this.once('w' + kind, () => this.wheel(kind)), tyre = new T.MeshStandardMaterial({ color: 0x131314, roughness: .92 }); for (const [x, z] of [[1, -1], [1, 1], [-1, -1], [-1, 1]]) { const st = new T.Group(), sp = new T.Group(), fl = new T.Group(); st.position.set(x * D.geo.wb / 2, .322, z * D.geo.tr / 2); if (z < 0) fl.rotation.y = Math.PI; for (const [ge, mt] of [[W.ty, tyre], [W.rim, W.rm]]) { const q = new T.Mesh(ge, mt); q.castShadow = true; fl.add(q); } sp.add(fl); st.add(sp); root.add(st); st.userData = { sp, y: .322 }; m.wheels.push(st); }
     const sh = m.sh = new T.Mesh(new T.PlaneGeometry(5.3, 2.7, 15, 8).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: CarModel.blob(), transparent: true, depthWrite: false, opacity: .8, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); sh.frustumCulled = false; root.add(sh);
     const gl = World.glowTex(), spr = (p, c, s) => [-1, 1].map(z => { const q = new T.Sprite(Gfx.flare(gl, c)); q.position.set(p[0] + .03, p[1], p[2] * z); q.scale.setScalar(s); q.userData.s = s; body.add(q); return q; }); m.gHead = D.H.flatMap((h, i) => [...spr(h, 0xffffff, i ? .20 : .26), ...spr(h, 0xffeccc, i ? .7 : 1.1)]); m.gTail = spr([D.TL[0] - .06, D.TL[1], D.TL[2]], 0xff1a08, .7); m.beams = Gfx.beams(R, S); body.add(m.beams); m.exhaust = D.EX.map(S); m.eye = S([0, 1.2, -.37]); m.headPos = S([D.H[0][0], D.H[0][1], 0]); return m;
   },

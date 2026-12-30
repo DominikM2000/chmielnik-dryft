@@ -48,15 +48,26 @@ const Top = {
   mine(s) { if (this.merge([[this.uid, cfg.nick || 'Gracz', Math.min(this.MAX, Math.round(s))]])) this.later(this.WAIT); const i = this.L.findIndex(e => this.me(e)); return i < 3 ? i + 1 : 0; },
   me(e) { return e[0] === this.uid || !!cfg.nick && this.key(e[1]) === this.key(cfg.nick); },
   draw(el) {
-    const R = this.L.slice(0, 3).map((e, i) => [i + 1, e[1], e[2], this.me(e)]); if (this.my > 0 && !R.some(r => r[3])) R.push(['', cfg.nick || 'Ty', this.my, true]); const k = JSON.stringify(R); if (k === this.k) return; this.k = k;
+    const R = this.L.filter(e => e[2] > 0).slice(0, 3).map((e, i) => [i + 1, e[1], e[2], this.me(e)]); if (this.my > 0 && !R.some(r => r[3])) R.push(['', cfg.nick || 'Ty', this.my, true]); const k = JSON.stringify(R); if (k === this.k) return; this.k = k;
     const h = document.createElement('small'); h.textContent = this.TITLE; const none = document.createElement('small'); none.textContent = 'Jeszcze nikt. Bądź pierwszy!';
     el.replaceChildren(h, ...(R.length ? R.map(r => { const d = document.createElement('div'); if (r[3]) d.className = 'me'; for (const [t, x] of [['b', r[0]], ['span', r[1]], ['em', r[2].toLocaleString('pl') + this.UNIT]]) { const n = document.createElement(t); n.textContent = x; d.append(n); } return d; }) : [none]));
   }
 };
-// ranking gotówki działa tak samo jak topka driftów. Liczy się najwyższy stan konta w historii: gdy kasę będzie można wydawać,
-// a ranking ma pokazywać stan bieżący, wpis musi dostać datę
-const Rich = Object.assign(Object.create(Top), { NAME: 'kasa', TITLE: 'Top 3 gotówki', MAX: 1e9, WAIT: 5000, UNIT: ' zł' }); Object.defineProperty(Rich, 'my', { get: () => Story.cash });
-const RANKS = [Top, Rich];
+// ranking gotówki pokazuje stan bieżący, bo kasę się też wydaje: wpis ma datę i wygrywa nowszy, a nie wyższy. Ten sam nick na dwóch urządzeniach: też nowszy
+const Rich = Object.assign(Object.create(Top), {
+  NAME: 'kasa2', TITLE: 'Top 3 gotówki', MAX: 1e9, WAIT: 5000, UNIT: ' zł', N: 40,
+  init() { this.L = []; this.merge(store(this.NAME + this.SUF)); const c = Math.round(Story.cash), e = this.L.find(q => q[0] === Top.uid); if (e ? e[2] !== c : c) this.mine(c); },
+  merge(a) {
+    if (!Array.isArray(a)) return false; const M = new Map(this.L.map(e => [e[0], e])), old = JSON.stringify(this.L), max = Date.now() + 6e5;
+    for (const e of a.slice(0, this.N)) { if (!Array.isArray(e) || !/^[a-z0-9]{10}$/.test(e[0]) || !Number.isInteger(e[2]) || Math.abs(e[2]) > this.MAX) continue; const t = Number.isInteger(e[3]) && e[3] > 0 ? Math.min(e[3], max) : 0, n = clean(e[1], 16).trim() || 'Gracz', q = M.get(e[0]); if (!q || t > q[3] || t === q[3] && (e[2] > q[2] || e[2] === q[2] && n > q[1])) M.set(e[0], [e[0], n, e[2], t]); }
+    this.L = this.one([...M.values()]); if (JSON.stringify(this.L) === old) return false; store(this.NAME + this.SUF, this.L); return true;
+  },
+  one(l) { const S = new Set(); return l.sort((p, q) => (q[3] || 0) - (p[3] || 0) || q[2] - p[2] || (p[0] < q[0] ? -1 : 1)).filter(e => { const k = this.key(e[1]); return !S.has(k) && S.add(k); }).slice(0, this.N).sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1)); },
+  mine(s) { if (this.merge([[Top.uid, cfg.nick || 'Gracz', Math.round(s), Date.now()]])) this.later(this.WAIT); }, me(e) { return e[0] === Top.uid || !!cfg.nick && this.key(e[1]) === this.key(cfg.nick); }
+}); Object.defineProperty(Rich, 'my', { get: () => Math.round(Story.cash) });
+// lista z wersji 44 i 45 (bez dat): tylko do odczytu, żeby nikt nie zniknął z rankingu
+const RichOld = { get TOPIC() { return 'chmielnik-dryft/g10/kasa' + Top.SUF; }, init() { }, later() { }, got(s) { let a; try { a = JSON.parse(s); } catch { return; } if (Array.isArray(a) && Rich.merge(a.map(e => Array.isArray(e) ? e.slice(0, 3) : e))) Rich.later(Rich.WAIT); } };
+const RANKS = [Top, Rich, RichOld];
 const Net = {
   id: null, live: false, code: '', on: {}, peers: new Map(), srv: [], t0: 0, seen: new Set(), PUB: 'SERWER', MAX: 12,
   URL: ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'], PRE: 'chmielnik-dryft/g10/', FAST: { s: 1, pg: 1, po: 1, vc: 1, cp: 1 },
