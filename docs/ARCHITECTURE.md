@@ -13,7 +13,7 @@ Static site on GitHub Pages: plain JavaScript and three.js, no bundler, no packa
 | `src/gfx.js`, `src/car-model.js` | rendering helpers, reflections, car models |
 | `src/ui.js`, `src/touch.js`, `src/gps.js`, `src/board.js` | menu and HUD, touch controls, phone and map, player table |
 | `src/audio.js` | synthesized sound |
-| `src/cop.js`, `src/cop-model.js` | police: six cars on one loop over every main road (position depends only on the clock), chase, fines; car models |
+| `src/cop.js`, `src/cop-model.js` | police: three cars, each on its own loop over every main road (position depends only on the clock), chase, fines; car models |
 | `src/fuel.js` | fuel tank, consumption, petrol station, reserve warning and route, restart service |
 | `src/story.js` | missions: marker, goal navigation, cutscene player, jointed figures, money |
 | `src/misje.js` | mission content only: places, cast, dialogue, shots. Add new missions here |

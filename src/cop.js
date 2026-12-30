@@ -1,7 +1,7 @@
 // POLICJA: radiowozy objeżdżają wszystkie główne drogi gminy. Trasa zależy tylko od zegara, więc wszyscy widzą je w tym samym
 // miejscu bez wysyłania czegokolwiek. Gdy radiowóz zobaczy drift, prowadzi go gra kierowcy, którego goni, a reszta dostaje pozycję z sieci
 const Cop = {
-  UNITS: ['kia', 't4', 'kia', 't4', 'kia', 't4'], // jadą tą samą trasą w równych odstępach czasu
+  UNITS: ['kia', 't4', 'kia'], SEED: [0, 8, 40], // każdy krąży po wszystkich głównych drogach własną trasą; ta trójka jest sprawdzona: jedzie gładko i nigdy jeden w drugim
   SEE: 140, LOST: 14, FAR: 1000, FINE: [500, 3], CAUGHT: [1500, 5], units: [], pol: { m: 0, k: 0, z: 0, p: 0, r: 0, l: 0, w: 0 },
   // punkty karne: co KMAX wchodzi kolejny stopień cwela (jedna duża litera więcej, cały drukowany jest różowy), a licznik idzie od zera. Ucieczki: po 25, 30 i 40 wchodzi kolejna ranga i licznik też wraca do zera
   KMAX: 25, UP: [25, 30, 40], RANG: ['', 'szybki', 'boluś', 'przechuj'], CW: ['', 'cwel', 'Cwel', 'CWel', 'CWEl', 'CWEL'], PINK: '#ff62b8', cd: 0, dr: 0, px: 0, pz: 0, sendT: 0,
@@ -9,12 +9,12 @@ const Cop = {
     const s = store('pol') || {}; for (const k in this.pol) this.pol[k] = clamp(Math.round(+s[k]) || 0, 0, 1e7);
     { const p = this.pol; if (!p.w) { p.w = 1; p.p = Math.min(24, Math.floor(p.p / 10)); } /* dawniej jedna ucieczka dawała 10–50 pkt */ if (p.k >= this.KMAX) p.k = 0; p.r = Math.min(p.r, 5); p.l = p.r ? 0 : Math.min(p.l, 3); }
     const c = { nick: 'Policja', car: 'f34', eng: 'n54', diff: 'weld', tyre: 'win', paint: 'titan', rims: 'org', gruz: 0, plate: 'HPD 997' };
-    const path = this.path = this.loop(this.tour()); this.units = this.UNITS.map((kind, i) => { const D = CopCar.SP[kind], u = { i, cfg: c, kind, len: D.len, car: this.mkCar(c, D.geo), buf: [], own: null, net: 0, off: 0, sh: 0, path }; u.car.place(...this.at(u, Date.now()).slice(0, 2), 0); u.car.sinfo = [{}, {}, {}, {}]; u.m = CopCar.build(kind, c, tex); u.m.root.visible = false; scene.add(u.m.root); u.tag = this.label(); scene.add(u.tag); return u; });
+    const paths = this.SEED.map(s => this.loop(this.tour(s))); this.path = paths[0]; this.lap = Math.max(...paths.map(P => P.A[P.n])); this.units = this.UNITS.map((kind, i) => { const D = CopCar.SP[kind], u = { i, cfg: c, kind, len: D.len, car: this.mkCar(c, D.geo), buf: [], own: null, net: 0, off: 0, sh: 0, path: paths[i] }; u.car.place(...this.at(u, Date.now()).slice(0, 2), 0); u.car.sinfo = [{}, {}, {}, {}]; u.m = CopCar.build(kind, c, tex); u.m.root.visible = false; scene.add(u.m.root); u.tag = this.label(); scene.add(u.tag); return u; });
     const b = this.box = document.createElement('div'); b.id = 'cop'; b.hidden = true; b.innerHTML = '<b>Policja</b><p></p><div><button type="button" id="copy"></button><button type="button" id="copn"></button></div>'; $('hud').append(b);
     for (const [id, ok] of [['copy', true], ['copn', false]]) $(id).onpointerdown = e => { e.preventDefault(); e.stopPropagation(); this.ans(ok); }; const h = this.hud = document.createElement('div'); h.id = 'cops'; $('hud').append(h); const n = this.cnt = document.createElement('div'); n.id = 'polc'; $('gta').append(n); this.count();
   },
-  // ---------- trasa patrolu: jedna pętla po wszystkich głównych drogach gminy, każdą w obie strony. Zawraca tylko tam, gdzie droga się kończy
-  tour() {
+  // sieć głównych dróg: punkty X, Z i sąsiedzi E
+  roads0() {
     const X = [], Z = [], E = [], ids = new Map(), nd = (x, z) => { const k = Math.round(x * 2) + '_' + Math.round(z * 2); let i = ids.get(k); if (i === undefined) { ids.set(k, i = X.length); X.push(x); Z.push(z); E.push([]); } return i; }, link = (a, b) => { if (a !== b && !E[a].includes(b)) { E[a].push(b); E[b].push(a); } };
     const A = []; for (const r of CHMIELNIK.roads) if (r.c < 3) { let p = -1; for (let k = 0; k < r.p.length; k += 2) { const n = nd(r.p[k] / 10, r.p[k + 1] / 10); if (p >= 0 && p !== n) { if (r.c === 0) link(p, n); const l = Math.hypot(X[p] - X[n], Z[p] - Z[n]) * [1, 1, 1.8][r.c]; (A[p] ||= []).push([n, l]); (A[n] ||= []).push([p, l]); } p = n; } }
     // kawałki głównych dróg, które się nie stykają, łączy najkrótszy zwykły asfalt (bez polnych)
@@ -25,8 +25,15 @@ const Cop = {
       if (hit < 0) break; for (let i = hit; F.has(i); i = F.get(i)) link(i, F.get(i));
     }
     E.forEach((e, i) => { if (!C.has(i)) e.length = 0; });
+    return { X, Z, E };
+  },
+  // ---------- trasa patrolu: jedna pętla po wszystkich głównych drogach gminy, każdą w obie strony. Zawraca tylko tam, gdzie droga się kończy.
+  // seed miesza kolejność skrętów na skrzyżowaniach, więc każdy radiowóz ma inną trasę
+  tour(seed = 0) {
+    const { X, Z, E } = this.net0 ||= this.roads0();
     // na każdym skrzyżowaniu: skąd wjechał → dokąd jedzie. Szukamy układu, z którego wychodzi jedna pętla
-    const N = E.map(e => new Map(e.map((a, i) => [a, e[(i + 1) % e.length]]))), J = E.flatMap((e, i) => e.length > 2 ? [i] : []);
+    let rs = seed * 7919; const mix = e => { e = [...e]; if (seed && e.length > 2) for (let i = e.length - 1; i > 0; i--) { rs = (rs * 48271 + 11) % 2147483647; const j = rs % (i + 1); [e[i], e[j]] = [e[j], e[i]]; } return e; };
+    const N = E.map(o => { const e = mix(o); return new Map(e.map((a, i) => [a, e[(i + 1) % e.length]])); }), J = E.flatMap((e, i) => e.length > 2 ? [i] : []);
     const loops = () => { const id = new Map(); let n = 0; for (let a = 0; a < X.length; a++) for (const b of E[a]) { if (id.has(a * 1e5 + b)) continue; let p = a, q = b; do { id.set(p * 1e5 + q, n); const w = N[q].get(p); p = q; q = w; } while (p !== a || q !== b); n++; } return { n, id }; }, back = () => J.reduce((s, i) => s + E[i].filter(a => N[i].get(a) === a).length, 0);
     for (let g = 0; g < 40; g++) { const L = loops(); if (L.n < 2) break; let best = null; for (const i of J) for (const a of E[i]) for (const b of E[i]) if (a < b && L.id.get(a * 1e5 + i) !== L.id.get(b * 1e5 + i)) { const u = N[i].get(a), v = N[i].get(b), c = (v === a) + (u === b) - (u === a) - (v === b); if (!best || c < best[0]) best = [c, i, a, b, u, v]; } if (!best) break; const [, i, a, b, u, v] = best; N[i].set(a, v); N[i].set(b, u); }
     const T1 = []; let p = E.findIndex(e => e.length === 1), q = E[p][0]; const a0 = p, b0 = q; do { T1.push([X[p], Z[p]]); const w = N[q].get(p); p = q; q = w; } while (p !== a0 || q !== b0); this.uturns = back(); return T1;
@@ -47,7 +54,7 @@ const Cop = {
     const A = [0]; for (let i = 0; i < n; i++) A.push(A[i] + 2 * S[i] / (V[i] + V[(i + 1) % n])); return { L, Y, V, A, n };
   },
   wrap: a => Math.atan2(Math.sin(a), Math.cos(a)),
-  at(u, ms) { const P = u.path, t = (ms / 1000 + u.i * P.A[P.n] / this.UNITS.length) % P.A[P.n]; let a = 0, b = P.n; while (b - a > 1) { const m = a + b >> 1; if (P.A[m] <= t) a = m; else b = m; } const k = (t - P.A[a]) / (P.A[a + 1] - P.A[a]), j = (a + 1) % P.n, dy = this.wrap(P.Y[j] - P.Y[a]); return [lerp(P.L[a][0], P.L[j][0], k), lerp(P.L[a][1], P.L[j][1], k), P.Y[a] + dy * k, lerp(P.V[a], P.V[j], k), dy / (P.A[a + 1] - P.A[a])]; },
+  at(u, ms) { const P = u.path, q = P.A[P.n] / this.lap, t = (ms / 1000 / this.lap + u.i / this.UNITS.length) % 1 * P.A[P.n]; let a = 0, b = P.n; while (b - a > 1) { const m = a + b >> 1; if (P.A[m] <= t) a = m; else b = m; } const k = (t - P.A[a]) / (P.A[a + 1] - P.A[a]), j = (a + 1) % P.n, dy = this.wrap(P.Y[j] - P.Y[a]); return [lerp(P.L[a][0], P.L[j][0], k), lerp(P.L[a][1], P.L[j][1], k), P.Y[a] + dy * k, lerp(P.V[a], P.V[j], k) * q, dy / (P.A[a + 1] - P.A[a]) * q]; },
   // jeździ jak dotąd, ale wymiary do zderzeń i rozstaw kół są od Kii albo T4 (osobny plik: cop-model.js)
   mkCar(c, geo) { const old = CARS.f34; CARS.f34 = { ...old, ...geo }; try { return new Car(c); } finally { CARS.f34 = old; } },
   label() { const t = canvasTex(512, 96, (g, w) => { g.font = '700 50px Bahnschrift,Arial'; g.fillStyle = 'rgba(11,63,158,.85)'; g.beginPath(); g.roundRect(120, 8, w - 240, 78, 14); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Bagiety', w / 2, 50); }), s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false, transparent: true, fog: false, sizeAttenuation: false, toneMapped: false })); s.scale.set(.19, .0356, 1); s.renderOrder = 9; s.visible = false; return s; },

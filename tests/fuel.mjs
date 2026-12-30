@@ -13,6 +13,6 @@ try {
   ok(await run('const c=Story.cash;Cop.fine(Cop.FINE,"x");Cop.fine(Cop.CAUGHT,"x");return r2(c-Story.cash)===2000'), 'ticket 500, caught 1500');
   // the ranking keeps the newest entry, not the highest
   ok(await run('Rich.L=[];const t=Date.now(),e=(n,v,d)=>["aaaaaaaaa"+n,"G"+n,v,d];Rich.merge([e(1,5000,t-5000)]);Rich.merge([e(1,300,t-1000)]);Rich.merge([e(1,5000,t-5000)]);Rich.got?.(JSON.stringify([e(1,9000)]));return Rich.L[0][2]===300'), 'ranking: newer amount wins over a higher old one');
-  ok(await run('const n=Cop.units.map(u=>Cop.at(u,Date.now()));return Cop.units.length===6&&Cop.uturns===0&&n.every((a,i)=>n.every((b,j)=>i===j||Math.hypot(a[0]-b[0],a[1]-b[1])>50))'), 'six patrols spread over the main roads'); ok(!A.errors.length, 'no page errors ' + A.errors.join('\n'));
+  ok(await run('const n=Cop.units.map(u=>Cop.at(u,Date.now()));let m=1e9,s=0;for(let t=0;t<Cop.lap;t++){const q=Cop.units.map(u=>Cop.at(u,t*1000));for(const [i,j] of [[0,1],[0,2],[1,2]]){const d=Math.hypot(q[i][0]-q[j][0],q[i][1]-q[j][1]);m=Math.min(m,d);if(d<90&&Math.cos(q[i][2]-q[j][2])>.3)s++}}return n.length===3&&Cop.uturns===0&&m>4&&!s'), 'three patrols on their own routes: only pass in opposite lanes, never share one'); ok(!A.errors.length, 'no page errors ' + A.errors.join('\n'));
 } finally { await A.close(); site.close(); }
 process.exitCode = bad ? 1 : 0;
