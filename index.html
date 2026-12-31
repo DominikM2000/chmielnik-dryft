@@ -100,12 +100,12 @@ const LOAD = { p: 0, T: [], set(p, t) { if (t && t !== this.t && !t.startsWith('
   const tel = /[?&]touch\b/.test(location.search) || (matchMedia('(hover: none) and (pointer: coarse)').matches && navigator.maxTouchPoints > 0);
   const big = [['three.bundle',797218],['map',6831828],['extra',169833],['plac',8333],['orto',962376], ...(tel ? [['tel-assets',3390308],['tel-cars',6655286],['tel-trees',5749634]] : [['assets',17211559],['cars',8753893],['trees',15471057],['assets2',1608390]])];
   const code = [
-    'src/logi.js?v=56', 'src/touch.js?v=56', 'src/world.js?v=56', 'src/extras.js?v=56', 'src/gfx.js?v=56', 'src/physics.js?v=56', 'src/car-model.js?v=56', 'src/audio.js?v=56', 'src/net.js?v=56',
-    'src/voice.js?v=56', 'src/gps.js?v=56', 'src/board.js?v=56', 'src/cop-model.js?v=56', 'src/small-cars.js?v=56', 'src/cop.js?v=56', 'src/story.js?v=56', 'src/fuel.js?v=56',
-    'src/kurier.js?v=56', 'src/postac.js?v=56', 'src/poziom.js?v=56', 'src/garaz.js?v=56', 'src/bulek-auta.js?v=56', 'src/poradnik.js?v=56', 'src/misje.js?v=56', 'src/ognisko.js?v=56', 'src/szurka.js?v=56', 'src/trzepanie.js?v=56', 'src/wyzwania.js?v=56',
-    'src/styl.js?v=56', 'src/pan.js?v=56', 'src/apteka.js?v=56', 'src/admin.js?v=56', 'src/konto.js?v=56', 'src/main.js?v=56', 'src/ui.js?v=56'
+    'src/logi.js?v=57', 'src/touch.js?v=57', 'src/world.js?v=57', 'src/extras.js?v=57', 'src/gfx.js?v=57', 'src/physics.js?v=57', 'src/car-model.js?v=57', 'src/audio.js?v=57', 'src/net.js?v=57',
+    'src/voice.js?v=57', 'src/gps.js?v=57', 'src/board.js?v=57', 'src/cop-model.js?v=57', 'src/small-cars.js?v=57', 'src/cop.js?v=57', 'src/story.js?v=57', 'src/fuel.js?v=57',
+    'src/kurier.js?v=57', 'src/postac.js?v=57', 'src/poziom.js?v=57', 'src/garaz.js?v=57', 'src/bulek-auta.js?v=57', 'src/poradnik.js?v=57', 'src/misje.js?v=57', 'src/ognisko.js?v=57', 'src/szurka.js?v=57', 'src/trzepanie.js?v=57', 'src/wyzwania.js?v=57',
+    'src/styl.js?v=57', 'src/pan.js?v=57', 'src/apteka.js?v=57', 'src/admin.js?v=57', 'src/konto.js?v=57', 'src/main.js?v=57', 'src/ui.js?v=57'
   ];
-  const url = n => 'vendor/' + n + '.js?v=56', all = big.reduce((a, b) => a + b[1], 0), got = big.map(() => 0), say = () => LOAD.set(60 * got.reduce((a, b) => a + b, 0) / all, 'Pobieranie gry'), nap = ms => new Promise(r => setTimeout(r, ms));
+  const url = n => 'vendor/' + n + '.js?v=57', all = big.reduce((a, b) => a + b[1], 0), got = big.map(() => 0), say = () => LOAD.set(60 * got.reduce((a, b) => a + b, 0) / all, 'Pobieranie gry'), nap = ms => new Promise(r => setTimeout(r, ms));
   const tag = src => new Promise((ok, no) => { const s = document.createElement('script'); s.async = false; s.src = src; s.onload = ok; s.onerror = () => no(Error('brak pliku ' + src)); document.body.append(s); });
   const get = async (n, i) => { for (let k = 0; ; k++) try { got[i] = 0; const r = await fetch(url(n)); if (!r.ok) throw Error(n + ' ' + r.status); const rd = r.body.getReader(), parts = []; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got[i] = Math.min(got[i] + value.length, big[i][1]); say(); } got[i] = big[i][1]; say(); return URL.createObjectURL(new Blob(parts, { type: 'text/javascript' })); } catch (e) { if (k > 2) throw e; await nap(800 * (k + 1)); } };
   say(); for (const c of code) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = c; document.head.append(l); }
