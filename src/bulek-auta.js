@@ -32,7 +32,7 @@ SmallCar.art.e39 = {
 const PlacAuta = {
   // [s, q] jak w Gar.pt, obrót względem ściany; kółka zderzeń [x, promień] są miękkie: odpychają, ale nie niszczą
   POS: { laweta: [18.4, 3.5, 0], e36: [.55, 9.05, -.05], e39: [.5, 11.95, .04] }, HIT: { laweta: [[2.9, 1.12], [1.3, 1.12], [-.4, 1.12], [-2.0, 1.12], [-3.1, 1.12]], e36: [[1.4, .86], [.45, .88], [-.5, .88], [-1.45, .86]], e39: [[1.5, .88], [.5, .9], [-.5, .9], [-1.5, .88]] },
-  FAR: 150, NEAR: 35,
+  FAR: TOUCH ? 110 : 150, NEAR: 35,
   init(tex) {
     const g = this.g = new T.Group(); g.visible = false; scene.add(g); this.fine = []; const SH = [], part = [[], []];
     for (const k in this.POS) { const [s, q, w] = this.POS[k], [x, z] = Gar.pt(s, q), [, , a, b] = Gar.WALL, yaw = Math.atan2(-a, -b) + w, r = this[k](tex), c = Math.cos(yaw), n = Math.sin(yaw), h = (l, m) => World.ground(x + l * c + m * n, z - l * n + m * c), L = k === 'laweta' ? 2.2 : 1.35, y = (h(L, .7) + h(L, -.7) + h(-L, .7) + h(-L, -.7)) / 4;
