@@ -4,6 +4,7 @@ const touch = process.argv.includes('touch'), P = await api(), site = await serv
 const org = new URL(site.url).origin, post = b => fetch(P.url, { method: 'POST', headers: { Origin: org }, body: JSON.stringify(b) }).then(async r => ({ s: r.status, ...await r.json() })), acc = async (mail, data = {}) => (await post({ op: 'nowe', mail, key: 'e'.repeat(64), data: { sez: 2, ...data }, pid: '1' })).tok, rows = () => P.db.prepare('SELECT * FROM pan ORDER BY dzien, pkt DESC').all();
 const A = await client(site.url, { touch, init: `localStorage.setItem('gruz.api',${JSON.stringify(JSON.stringify(P.url))})` }), run = c => A.run(c), until = async (c, ms = 9000) => { for (let i = 0; i < ms / 150; i++) { if (await run('return !!(' + c + ')')) return true; await sleep(150); } return false; };
 try {
+  await A.run("Object.defineProperty(Konto,'need',{value:false})"); // this test drives as a guest; required accounts have their own test
   // ---------- server
   const a = await acc('a@t.pl', { kasa: 100 }), b = await acc('b@t.pl', { kasa: 7.5 }), c = await acc('c@t.pl'), d = await acc('d@t.pl');
   let r = await post({ op: 'pan', tok: a, pkt: 500, nick: 'Ala<b>' }); ok(r.s === 200 && r.ja === 1 && r.top[0].join() === 'Alab,500,1', 'first result leads: ' + r.top[0]); r = await post({ op: 'pan', tok: b, pkt: 900, nick: 'Bob' }); await post({ op: 'pan', tok: c, pkt: 900, nick: 'Cyr' }); await post({ op: 'pan', tok: d, pkt: 10, nick: 'Dan' }); r = await post({ op: 'pan', tok: a, pkt: 300, nick: 'Ala' });

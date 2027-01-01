@@ -3,6 +3,7 @@ import { api } from '../server/dev.mjs'; import { client, serve, sleep } from '.
 const touch = process.argv.includes('touch'), P = await api(), site = await serve(); let bad = 0; const ok = (c, t) => { console.log((c ? 'PASS ' : 'FAIL ') + t); if (!c) bad++; }, lim = setTimeout(() => { console.log('FAIL time limit'); process.exit(1); }, 120000);
 const A = await client(site.url, { touch, init: `localStorage.setItem('gruz.api',${JSON.stringify(JSON.stringify(P.url))})` }), rows = () => P.db.prepare('SELECT * FROM logi ORDER BY od').all().map(r => ({ ...r, d: JSON.parse(r.data) })).filter(r => r.d.slady === 1), trips = () => P.db.prepare('SELECT * FROM logi ORDER BY od').all().map(r => JSON.parse(r.data)).filter(d => d.slady === 2), cells = d => Object.fromEntries(d.k.split(';').map(s => s.split(',').map(Number)).map(c => [c[0] + ',' + c[1], c.slice(2)]));
 try {
+  await A.run("Object.defineProperty(Konto,'need',{value:false})"); // this test drives as a guest; required accounts have their own test
   ok(await A.run('return cfg.logi===2&&/gdzie, kiedy i co robisz w grze/.test(Logi.init+"")'), 'players are told about places and activities');
   ok(await A.run('const r=Slady.n;Slady.tick(600);Slady.fresh();await Slady.send();return r===0') && !rows().length, 'nothing is counted in the menu, nothing empty is sent');
   await A.run(`cfg.nick='Tester';UI.play();await new Promise(r=>setTimeout(r,800));window.FREEZE=true;window.LOOP=Logi.frame;Logi.frame=()=>{};Slady.fresh();Slady.acc=Slady.t=0;window.DA=me.driftAngle;

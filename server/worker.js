@@ -36,7 +36,7 @@ async function device(db, k, q, ip, now) {
 async function who(db, tok, now) { const r = typeof tok === 'string' && await db.prepare('SELECT k.mail, k.data, k.rev, k.pid, k.admin, k.salt, k.ok, s.dev FROM sesje s JOIN konta k ON k.mail = s.mail WHERE s.tok = ?1 AND s.koniec > ?2').bind(await sha(tok), now).first(); if (!r) throw new Err('sesja', 401); return r; }
 // wejście do gry: ważna sesja z tego samego urządzenia i zgoda admina. Sesje sprzed akceptacji nie znają urządzenia, więc przypisują się do pierwszego, które się zgłosi
 async function player(db, q, ip, now) {
-  const u = await who(db, q.tok, now), dev = devOf(q.dev); if (!u.dev) { await db.prepare("UPDATE sesje SET dev = ?1 WHERE tok = ?2 AND dev = ''").bind(dev, await sha(q.tok)).run(); await db.prepare(`INSERT INTO urzadzenia (mail, dev, ok, od, t) SELECT ?1, ?2, ${ILE} < ${MAXDEV}, ?3, 0 WHERE true ON CONFLICT (mail, dev) DO NOTHING`).bind(u.mail, dev, now).run(); } else if (u.dev !== dev) throw new Err('sesja', 401);
+  const u = await who(db, q.tok, now), dev = devOf(q.dev); if (!u.dev) { await db.prepare("UPDATE sesje SET dev = ?1 WHERE tok = ?2 AND dev = ''").bind(dev, await sha(q.tok)).run(); await db.prepare(`INSERT INTO urzadzenia (mail, dev, ok, od, t) SELECT ?1, ?2, ${ILE} < ${MAXDEV}, ?3, 0 WHERE true ON CONFLICT (mail, dev) DO NOTHING`).bind(u.mail, dev, now).run(); } else if (u.dev !== dev && !q.wolne) throw new Err('sesja', 401);
   const czeka = await device(db, u, q, ip, now); if (czeka) throw new Err('czeka', 403, { czeka }); return u;
 }
 const boss = async (db, q, now) => { const u = await who(db, q.tok, now); if (!u.admin) throw new Err('admin', 403); return u; };
@@ -117,7 +117,7 @@ export default {
     if (!ok) return out({ e: 'skad' }, 403); if (req.method !== 'POST') return out({ e: 'metoda' }, 405);
     try {
       const s = await req.text(); if (s.length > MAXDATA + 1000) throw new Err('dane', 413); let q; try { q = JSON.parse(s); } catch { throw new Err('dane', 400); }
-      if (!q || !Object.hasOwn(OPS, q.op)) throw new Err('op', 400); q.wolne = env.OTWARTE === '1'; /* awaryjnie i w testach: wejście bez akceptacji */ return out(await OPS[q.op](env.DB, q, req.headers.get('CF-Connecting-IP') || '', Date.now()));
+      if (!q || !Object.hasOwn(OPS, q.op)) throw new Err('op', 400); q.wolne = env.OTWARTE === '1'; if (q.wolne && !q.dev) q.dev = '0'.repeat(12); /* awaryjnie i w testach: bez akceptacji i bez pilnowania urządzeń */ return out(await OPS[q.op](env.DB, q, req.headers.get('CF-Connecting-IP') || '', Date.now()));
     } catch (e) { if (e instanceof Err) return out({ e: e.message, ...e.more }, e.status); console.error(e); return out({ e: 'serwer' }, 500); }
   }
 };
