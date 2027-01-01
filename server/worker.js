@@ -17,26 +17,60 @@ const dataOf = v => { if (!v || typeof v !== 'object' || Array.isArray(v)) throw
 // numer sezonu (src/sezon.js): po resecie postępu stara, jeszcze otwarta wersja gry nie może zapisać poprzednich pieniędzy
 const SEZ = 2, sezOf = v => { if (!(v?.sez >= SEZ)) throw new Err('wersja', 426); return dataOf(v); };
 const pidOf = v => typeof v === 'string' ? v.slice(0, 40) : '';
-async function session(db, mail, now) { const t = rnd(32); await db.prepare('INSERT INTO sesje (tok, mail, koniec) VALUES (?1, ?2, ?3)').bind(await sha(t), mail, now + LIFE).run(); return t; }
-async function who(db, tok, now) { const r = typeof tok === 'string' && await db.prepare('SELECT k.mail, k.data, k.rev, k.pid, k.admin FROM sesje s JOIN konta k ON k.mail = s.mail WHERE s.tok = ?1 AND s.koniec > ?2').bind(await sha(tok), now).first(); if (!r) throw new Err('sesja', 401); return r; }
+async function session(db, mail, now, dev) { const t = rnd(32); await db.prepare('INSERT INTO sesje (tok, mail, koniec, dev) VALUES (?1, ?2, ?3, ?4)').bind(await sha(t), mail, now + LIFE, dev).run(); return t; }
+// stara wersja gry nie podaje urządzenia, więc musi się odświeżyć
+const devOf = v => { if (!/^[0-9a-f]{12}$/.test(String(v || ''))) throw new Err('wersja', 426); return v; };
+// Sieć gracza: skrót adresu IP liczony osobno dla każdego konta, samego adresu baza nie zna. IPv6 zmienia końcówkę co chwilę, więc liczy się pierwsza połowa.
+// Telefon na LTE dostaje co chwilę inny adres, dlatego inna sieć niczego nie blokuje: konta pilnuje akceptacja urządzeń, a sieć jest podpowiedzią dla admina
+const netOf = async (salt, ip) => (await sha(salt + '|siec|' + (ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip))).slice(0, 12);
+const RAZEM = 18e4;
+// Urządzenie na koncie: pierwsze wchodzi samo, każde następne czeka na admina. Admin wchodzi z każdego. Zwraca, na co czeka gracz: '' | 'konto' | 'telefon'
+async function device(db, k, q, ip, now) {
+  const dev = devOf(q.dev), net = await netOf(k.salt, ip), opis = String(q.opis || '').replace(/[<>&"'`]/g, '').slice(0, 40), zna = await db.prepare('SELECT ok, t, siec FROM urzadzenia WHERE mail = ?1 AND dev = ?2').bind(k.mail, dev).first();
+  if (!zna) await limit(db, 'dev|' + k.mail, 10, now);
+  // dwa urządzenia tego samego konta grają w tej samej chwili z dwóch różnych sieci: prawie na pewno to dwie osoby. Liczy raz na przerwę w grze, nie przy każdym zapisie
+  const obok = await db.prepare("SELECT dev FROM urzadzenia WHERE mail = ?1 AND dev <> ?2 AND ok = 1 AND t > ?3 AND siec <> ?4").bind(k.mail, dev, now - RAZEM, net).first(), nowa = obok && (!zna || zna.t < now - RAZEM) ? 1 : 0;
+  const r = await db.prepare('INSERT INTO urzadzenia (mail, dev, ok, opis, od, t, siec) SELECT ?1, ?2, CASE WHEN ?3 = 1 OR NOT EXISTS (SELECT 1 FROM urzadzenia WHERE mail = ?1) THEN 1 ELSE 0 END, ?4, ?5, ?5, ?6 WHERE true ON CONFLICT (mail, dev) DO UPDATE SET t = ?5, siec = ?6, opis = CASE WHEN ?4 = \'\' THEN opis ELSE ?4 END, ok = MAX(ok, ?3), razem = razem + ?7 RETURNING ok').bind(k.mail, dev, k.admin || q.wolne ? 1 : 0, opis, now, net, nowa).first();
+  return q.wolne ? '' : !k.ok ? 'konto' : r.ok ? '' : 'telefon';
+}
+async function who(db, tok, now) { const r = typeof tok === 'string' && await db.prepare('SELECT k.mail, k.data, k.rev, k.pid, k.admin, k.salt, k.ok, s.dev FROM sesje s JOIN konta k ON k.mail = s.mail WHERE s.tok = ?1 AND s.koniec > ?2').bind(await sha(tok), now).first(); if (!r) throw new Err('sesja', 401); return r; }
+// wejście do gry: ważna sesja z tego samego urządzenia i zgoda admina. Sesje sprzed akceptacji nie znają urządzenia, więc przypisują się do pierwszego, które się zgłosi
+async function player(db, q, ip, now) {
+  const u = await who(db, q.tok, now), dev = devOf(q.dev); if (!u.dev) { await db.prepare("UPDATE sesje SET dev = ?1 WHERE tok = ?2 AND dev = ''").bind(dev, await sha(q.tok)).run(); await db.prepare('INSERT INTO urzadzenia (mail, dev, ok, od, t) VALUES (?1, ?2, 1, ?3, 0) ON CONFLICT (mail, dev) DO UPDATE SET ok = 1').bind(u.mail, dev, now).run(); } else if (u.dev !== dev) throw new Err('sesja', 401);
+  const czeka = await device(db, u, q, ip, now); if (czeka) throw new Err('czeka', 403, { czeka }); return u;
+}
+const boss = async (db, q, now) => { const u = await who(db, q.tok, now); if (!u.admin) throw new Err('admin', 403); return u; };
 const state = r => ({ mail: r.mail, rev: r.rev, pid: r.pid, admin: !!r.admin, data: JSON.parse(r.data) });
 
 const OPS = {
   async nowe(db, q, ip, now) {
-    const mail = mailOf(q.mail), key = keyOf(q.key), data = sezOf(q.data), pid = pidOf(q.pid), salt = rnd(16); await limit(db, 'nowe|' + ip, 10, now);
-    const r = await db.prepare('INSERT INTO konta (mail, salt, hash, data, rev, pid, od) VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6) ON CONFLICT (mail) DO NOTHING RETURNING rev').bind(mail, salt, await sha(salt + key), data, pid, now).first(); if (!r) throw new Err('zajete', 409);
-    return { tok: await session(db, mail, now), mail, rev: 1, pid, data: JSON.parse(data) };
+    const mail = mailOf(q.mail), key = keyOf(q.key), dev = devOf(q.dev), data = sezOf(q.data), pid = pidOf(q.pid), salt = rnd(16); await limit(db, 'nowe|' + ip, 10, now);
+    const r = await db.prepare('INSERT INTO konta (mail, salt, hash, data, rev, pid, od, ok) VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6, ?7) ON CONFLICT (mail) DO NOTHING RETURNING rev').bind(mail, salt, await sha(salt + key), data, pid, now, q.wolne ? 1 : 0).first(); if (!r) throw new Err('zajete', 409);
+    await db.prepare('DELETE FROM urzadzenia WHERE mail = ?1').bind(mail).run(); const czeka = await device(db, { mail, salt, ok: 0 }, q, ip, now); return { tok: await session(db, mail, now, dev), mail, rev: 1, pid, data: JSON.parse(data), czeka };
   },
   async loguj(db, q, ip, now) {
-    const mail = mailOf(q.mail), key = keyOf(q.key), ok = await limit(db, 'ip|' + ip + '|' + mail, 10, now); await limit(db, 'mail|' + mail, 60, now);
+    const mail = mailOf(q.mail), key = keyOf(q.key), dev = devOf(q.dev), ok = await limit(db, 'ip|' + ip + '|' + mail, 10, now); await limit(db, 'mail|' + mail, 60, now);
     const r = await db.prepare('SELECT * FROM konta WHERE mail = ?1').bind(mail).first(), h = await sha((r ? r.salt : 'brak') + key); if (!r || !same(h, r.hash)) throw new Err('haslo', 401);
-    await ok(); await db.prepare('DELETE FROM sesje WHERE koniec < ?1').bind(now).run(); await db.prepare('DELETE FROM proby WHERE t < ?1').bind(now - DAY).run(); return { tok: await session(db, mail, now), ...state(r) };
+    await ok(); await db.prepare('DELETE FROM sesje WHERE koniec < ?1').bind(now).run(); await db.prepare('DELETE FROM proby WHERE t < ?1').bind(now - DAY).run(); const czeka = await device(db, r, q, ip, now), tok = await session(db, mail, now, dev); return czeka ? { tok, mail, czeka } : { tok, ...state(r) };
   },
-  async stan(db, q, ip, now) { return state(await who(db, q.tok, now)); },
+  async stan(db, q, ip, now) { return state(await player(db, q, ip, now)); },
   // zapis przechodzi tylko na wersję, którą gracz widział; inaczej dostaje świeży stan i sam dolicza swoje zarobki
   async zapisz(db, q, ip, now) {
-    const u = await who(db, q.tok, now), r = await db.prepare('UPDATE konta SET data = ?1, pid = ?2, rev = rev + 1 WHERE mail = ?3 AND rev = ?4 RETURNING rev').bind(sezOf(q.data), pidOf(q.pid), u.mail, q.rev | 0).first();
+    const u = await player(db, q, ip, now), r = await db.prepare('UPDATE konta SET data = ?1, pid = ?2, rev = rev + 1 WHERE mail = ?3 AND rev = ?4 RETURNING rev').bind(sezOf(q.data), pidOf(q.pid), u.mail, q.rev | 0).first();
     if (!r) throw new Err('stare', 409, state(await who(db, q.tok, now))); return { rev: r.rev };
+  },
+  // akceptacja przez admina: lista czekających kont i urządzeń oraz konta, na których ktoś grał naraz z dwóch sieci
+  async lista(db, q, ip, now) {
+    await boss(db, q, now); const nick = "COALESCE(json_extract(k.data, '$.nick'), '') AS nick", A = async s => (await db.prepare(s).all()).results;
+    return { konta: await A(`SELECT k.mail, ${nick}, k.od, COALESCE((SELECT opis FROM urzadzenia u WHERE u.mail = k.mail ORDER BY u.od LIMIT 1), '') AS opis FROM konta k WHERE k.ok = 0 ORDER BY k.od LIMIT 30`),
+      telefony: await A(`SELECT u.mail, ${nick}, u.dev, u.opis, u.od, EXISTS (SELECT 1 FROM urzadzenia w WHERE w.mail = u.mail AND w.ok = 1 AND w.siec = u.siec) AS znana FROM urzadzenia u JOIN konta k ON k.mail = u.mail WHERE k.ok = 1 AND u.ok = 0 ORDER BY u.od LIMIT 30`),
+      razem: await A(`SELECT u.mail, ${nick}, SUM(u.razem) AS n FROM urzadzenia u JOIN konta k ON k.mail = u.mail GROUP BY u.mail HAVING n > 0 ORDER BY n DESC LIMIT 10`) };
+  },
+  // zgoda albo odmowa. Odmowa kasuje tylko konto, które nigdy nie miało zgody; przy urządzeniu znika samo urządzenie i jego sesje
+  async akceptuj(db, q, ip, now) {
+    await boss(db, q, now); const mail = mailOf(q.mail), del = async (t, w = '', ...v) => db.prepare(`DELETE FROM ${t} WHERE mail = ?1${w}`).bind(mail, ...v).run();
+    if (q.co === 'telefon') { const dev = devOf(q.cel), r = await db.prepare(q.on === true ? 'UPDATE urzadzenia SET ok = 1 WHERE mail = ?1 AND dev = ?2 AND ok = 0 RETURNING dev' : 'DELETE FROM urzadzenia WHERE mail = ?1 AND dev = ?2 AND ok = 0 RETURNING dev').bind(mail, dev).first(); if (!r) throw new Err('brak', 404); if (q.on !== true) await del('sesje', ' AND dev = ?2', dev); return { mail }; }
+    const r = await db.prepare(q.on === true ? 'UPDATE konta SET ok = 1 WHERE mail = ?1 AND ok = 0 RETURNING mail' : 'DELETE FROM konta WHERE mail = ?1 AND ok = 0 RETURNING mail').bind(mail).first(); if (!r) throw new Err('brak', 404); if (q.on !== true) { await del('sesje'); await del('urzadzenia'); } return { mail };
   },
   // admin nadaje i zabiera uprawnienia innym kontom; pierwszego ustawia właściciel bazy: UPDATE konta SET admin = 1 WHERE mail = '...'
   async nadaj(db, q, ip, now) {
@@ -56,7 +90,7 @@ const OPS = {
   // WKURW PANA B.: ranking dnia (czas polski), najlepszy przejazd każdego konta. Nagrody za poprzednie dni odbiera się raz: najpierw wiersz
   // dostaje znacznik, potem kasa trafia na konto, a gra dostaje nową wersję konta przy następnym zapisie. E-maile nigdy stąd nie wychodzą
   async pan(db, q, ip, now) {
-    const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(now), rank = 'SELECT COUNT(*) AS n FROM pan WHERE dzien = ?1 AND (pkt > ?2 OR pkt = ?2 AND t < ?3)'; let u = null; if (q.tok) try { u = await who(db, q.tok, now); } catch (e) { if (!(e instanceof Err)) throw e; }
+    const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(now), rank = 'SELECT COUNT(*) AS n FROM pan WHERE dzien = ?1 AND (pkt > ?2 OR pkt = ?2 AND t < ?3)'; let u = null; if (q.tok) try { u = await player(db, q, ip, now); } catch (e) { if (!(e instanceof Err)) throw e; }
     if (u && Number.isInteger(q.pkt) && q.pkt > 0 && q.pkt <= 5e6) { await limit(db, 'pan|' + u.mail, 60, now); const nick = String(q.nick || 'Gracz').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || 'Gracz'; await db.prepare('INSERT INTO pan (dzien, mail, nick, pkt, t) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (dzien, mail) DO UPDATE SET nick = ?3, t = CASE WHEN ?4 > pkt THEN ?5 ELSE t END, pkt = MAX(pkt, ?4)').bind(day, u.mail, nick, q.pkt, now).run(); }
     const nagrody = []; if (u && q.pay === true) for (const r of (await db.prepare('SELECT dzien, pkt, t FROM pan WHERE mail = ?1 AND dzien < ?2 AND wziete = 0').bind(u.mail, day).all()).results) {
       const m = (await db.prepare(rank).bind(r.dzien, r.pkt, r.t).first()).n + 1, kwota = [5000, 2500, 1000][m - 1] || 0; if (!await db.prepare('UPDATE pan SET wziete = 1 WHERE dzien = ?1 AND mail = ?2 AND wziete = 0 RETURNING mail').bind(r.dzien, u.mail).first() || !kwota) continue;
@@ -75,7 +109,7 @@ export default {
     if (!ok) return out({ e: 'skad' }, 403); if (req.method !== 'POST') return out({ e: 'metoda' }, 405);
     try {
       const s = await req.text(); if (s.length > MAXDATA + 1000) throw new Err('dane', 413); let q; try { q = JSON.parse(s); } catch { throw new Err('dane', 400); }
-      if (!q || !Object.hasOwn(OPS, q.op)) throw new Err('op', 400); return out(await OPS[q.op](env.DB, q, req.headers.get('CF-Connecting-IP') || '', Date.now()));
+      if (!q || !Object.hasOwn(OPS, q.op)) throw new Err('op', 400); q.wolne = env.OTWARTE === '1'; /* awaryjnie i w testach: wejście bez akceptacji */ return out(await OPS[q.op](env.DB, q, req.headers.get('CF-Connecting-IP') || '', Date.now()));
     } catch (e) { if (e instanceof Err) return out({ e: e.message, ...e.more }, e.status); console.error(e); return out({ e: 'serwer' }, 500); }
   }
 };

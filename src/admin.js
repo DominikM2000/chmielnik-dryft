@@ -9,9 +9,20 @@ const Admin = {
     Foot.off(); dropRope(); breakDrift(); me.place(x, z, yaw); me.tr = null; ghost = 3; const job = !!Paka.job; if (job) { Paka.job.tp = 1; Paka.save(); } /* paczka po teleporcie nie daje kasy ani XP */ if (!$('map').hidden) UI.map(); UI.toast((o ? 'Teleport do gracza ' + o.cfg.nick + '.' : 'Teleport.') + (job ? ' Za tę paczkę nie będzie kasy.' : ''), job ? 4500 : 2000); return true;
   },
   hint() { $('maph').hidden = !this.on; },
+  // ---------- kto czeka na akceptację: konta, nowe urządzenia i ostrzeżenia o graniu naraz z dwóch sieci
+  L: null, ile: 0,
+  async check() { if (!Konto.tok || !Konto.admin) return; try { const o = await Konto.ask({ op: 'lista', tok: Konto.tok }), n = o.konta.length + o.telefony.length, s = JSON.stringify(o); if (n > this.ile) UI.toast(n === 1 ? 'Ktoś czeka na Twoją akceptację. Zajrzyj do menu.' : `Na akceptację czeka: ${n}. Zajrzyj do menu.`, 6000); this.ile = n; if (s !== JSON.stringify(this.L)) { this.L = o; Konto.draw(); } } catch { /* starszy serwer albo brak sieci: lista przyjdzie za minutę */ } },
+  async zgoda(r, co, on) { try { await Konto.ask({ op: 'akceptuj', tok: Konto.tok, mail: r.mail, co, cel: r.dev, on }); } catch (e) { if (e.code !== 'brak') UI.toast(Konto.KOM[e.code] || 'Nie udało się. Spróbuj za chwilę.'); } await this.check(); },
+  czekaja(b, mk) {
+    const o = this.L; if (!o || !(o.konta.length + o.telefony.length + o.razem.length)) return; const d = mk('div', b, { className: 'cz' }), kto = r => (r.nick ? r.nick + ', ' : '') + r.mail;
+    const row = (r, co, t) => { const q = mk('div', d); mk('b', q, { textContent: kto(r) }); mk('small', q, { textContent: t }); const Y = mk('button', q, { type: 'button', textContent: 'Akceptuj' }), N = mk('button', q, { type: 'button', textContent: 'Odrzuć' }); let pewny = false; Y.onclick = () => { Y.disabled = N.disabled = true; this.zgoda(r, co, true); }; N.onclick = () => { if (!pewny) { pewny = true; N.textContent = 'Na pewno?'; return; } Y.disabled = N.disabled = true; this.zgoda(r, co, false); }; };
+    for (const r of o.konta) row(r, 'konto', 'Nowe konto' + (r.opis ? ', ' + r.opis : '')); for (const r of o.telefony) row(r, 'telefon', `Nowe urządzenie${r.opis ? ': ' + r.opis : ''}, ${r.znana ? 'sieć znana z tego konta' : 'inna sieć niż zwykle'}`);
+    for (const r of o.razem) { const q = mk('div', d); mk('b', q, { textContent: kto(r) }); mk('small', q, { textContent: `Możliwe pożyczanie konta: grano naraz z dwóch sieci (${r.n}×)` }); }
+  },
   // ---------- w ramce konta w menu
   open: false,
   menu(b, mk) {
+    this.czekaja(b, mk);
     if (!this.open) { const q = mk('button', b, { type: 'button', className: 'adm', textContent: 'Uprawnienia admina' }); q.onclick = () => { this.open = true; Konto.draw(); b.querySelector('input').focus(); }; return; }
     const f = mk('form', b), i = mk('input', f, { type: 'text', inputMode: 'email', placeholder: 'E-mail konta', maxLength: 80, autocomplete: 'off' }); i.setAttribute('aria-label', 'E-mail konta'); i.autocapitalize = 'off'; i.spellcheck = false; const Y = mk('button', f, { type: 'submit', textContent: 'Nadaj' }), N = mk('button', f, { type: 'button', textContent: 'Zabierz' }), h = mk('input', f, { type: 'text', placeholder: 'Nowe hasło dla gracza', maxLength: 100, autocomplete: 'off' }), H = mk('button', f, { type: 'button', textContent: 'Ustaw hasło' }), X = mk('button', f, { type: 'button', textContent: 'Zamknij' }), m = mk('p', f, { role: 'alert' }); h.setAttribute('aria-label', 'Nowe hasło dla gracza'); h.autocapitalize = 'off'; h.spellcheck = false;
     const go = async on => { for (const q of [Y, N, H, X]) q.disabled = true; m.textContent = 'Chwila…'; m.textContent = on === 'haslo' ? await this.pass(i.value, h.value) : await this.give(i.value, on); for (const q of [Y, N, H, X]) q.disabled = false; }; H.onclick = () => go('haslo'); f.onsubmit = e => { e.preventDefault(); go(true); }; N.onclick = () => go(false); X.onclick = () => { this.open = false; b.replaceChildren(); Konto.draw(); };
