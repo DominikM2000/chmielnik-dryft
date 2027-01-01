@@ -71,7 +71,7 @@ class Car {
       if (this.gear === -1) { const t = thr; thr = brk; brk = t; if (inp.thr > .1 && L.u > -1) { this.gear = 1; this.shiftT = .15; } }
       else if (inp.brk > .1 && L.u < .6 && sp < 1.5 && inp.thr < .1) { this.revHold += dt; if (this.revHold > .18) { this.gear = -1; this.shiftT = .15; this.revHold = 0; } } else this.revHold = 0;
       if (this.gear > 0 && this.shiftT <= 0) {
-        const red = this.eng.red; const sl = sp > 3.5 && Math.abs(L.w) > Math.abs(L.u) * .2, hold = inp.clutch > .1 || inp.hb > .1 || (this.kick || 0) > .9; if (hold) this.upT = 0; else if (this.rpm > red * .965 && thr > .5 && this.gear < (sl ? 4 : 6)) { this.upT += dt; if (this.upT > (sl ? .75 : sp > 9 ? .16 : .32)) { this.shift(1); this.upT = 0; } } else this.upT = Math.max(0, this.upT - dt * .6);
+        const red = this.eng.red; const sl = sp > 3.5 && Math.abs(L.w) > Math.abs(L.u) * .2, hold = inp.clutch > .1 || inp.hb > .1 || (this.kick || 0) > .9; if (hold) this.upT = 0; else if (this.rpm > red * (this.pro ? .925 : .965) /* przy tym momencie odcięcie od razu zbija obroty i bieg by nie wszedł */ && thr > .5 && this.gear < (sl ? 4 : 6)) { this.upT += dt; if (this.upT > (sl ? .75 : sp > 9 ? .16 : .32)) { this.shift(1); this.upT = 0; } } else this.upT = Math.max(0, this.upT - dt * .6);
         if (this.gear > 1) { const lower = Math.max(Math.abs(L.u), sp * .8) / TR * GEARS[this.gear - 1] * this.final * 9.55; if (!hold && (this.rpm < red * (sl && thr > .6 ? .52 : .42)) && lower < red * .72) this.shift(-1); }
       }
     }

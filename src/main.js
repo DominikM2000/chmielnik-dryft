@@ -49,6 +49,8 @@ async function warm(say) {
     const L = one(root);
     for (let i = 0; i < L.length; i++) { while (go && !go()) await new Promise(r => setTimeout(r, 500)); const n = P.length; submit(L[i]); if (P.length === n) continue; for (const p of P.slice(n)) p.getUniforms(); if (!go) say(top = Math.max(top, from + (from ? .4 : .6) * i / L.length)); await rest(); }
   };
+  // pierwsze użycie gotowego shadera czeka na kartę nawet 0,1 s (odczyt dziennika i listy zmiennych). Tutaj nikt tego nie widzi, w czasie jazdy byłoby to przycięcie
+  const use = async () => { let t = performance.now(); for (const p of [...P]) { p.getUniforms(); p.getAttributes(); if (performance.now() - t > 40) { await rest(); t = performance.now(); } } };
   const tag = new T.Sprite(tagMat(tex.snowD));
   // kompilacja równoległa: zlecane po jednym materiale, bez czekania na gotowe, więc przeglądarka dzieli to na rdzenie. Procent to liczba
   // gotowych shaderów, a krótka przerwa po każdych kilku nowych pozwala go narysować
@@ -56,7 +58,7 @@ async function warm(say) {
     const W = [], TOT = 150, tell = () => say(top = Math.max(top, P.filter(p => p.isReady()).length / Math.max(P.length, TOT))); let n = P.length;
     const put = async root => { for (const o of one(root)) { W.push(submit(o).catch(e => console.warn(e))); if (P.length - n > 3) { n = P.length; tell(); await new Promise(r => setTimeout(r, 16)); } } }, two = async m => { for (const g of [true, false]) { fade(m, g); await put(m.root); } }, wait = async () => { const t = setInterval(tell, 100); await Promise.all(W); clearInterval(t); };
     scene.remove(model.root); await put(scene); await put(tag); if (cfg.q > 1) { await wait(); for (let i = 0; i < 7; i++) Gfx.probe(); } /* odbicia zmieniają shader lakieru własnego auta */ await two(model); scene.add(model.root);
-    const M = []; for (const [i, k] of Object.keys(CARS).entries()) { const m = CarModel.build(vet({ car: k, gruz: i }), { tex, simple: true }); await two(m); M.push(m); if (cfg.q > 1) { /* to samo auto jako własne, z odbiciami: inaczej przesiadka w garażu przycina */ const w = CarModel.build(vet({ car: k, gruz: i }), { tex }); for (const q of Gfx.shiny(w)) q.envMap = Gfx.per.texture; await two(w); M.push(w); } } await wait(); M.forEach(disposeModel); return;
+    const M = []; for (const [i, k] of Object.keys(CARS).entries()) { const m = CarModel.build(vet({ car: k, gruz: i }), { tex, simple: true }); await two(m); M.push(m); if (cfg.q > 1) { /* to samo auto jako własne, z odbiciami: inaczej przesiadka w garażu przycina */ const w = CarModel.build(vet({ car: k, gruz: i }), { tex }); for (const q of Gfx.shiny(w)) q.envMap = Gfx.per.texture; await two(w); M.push(w); } } await wait(); await use(); M.forEach(disposeModel); return;
   }
   const car = async (m, go) => { fade(m, false); await make(m.root, go); };
   const cops = Cop.units.map(u => u.m.root); scene.remove(model.root, ...cops); await make(scene); scene.add(...cops); await make(tag); if (cfg.q > 1) for (let i = 0; i < 7; i++) { Gfx.probe(); await rest(); } from = .6; await car(model); scene.add(model.root);
