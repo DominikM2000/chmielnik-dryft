@@ -85,7 +85,7 @@ const Pan = {
     if (r) { this.drive(r, dt); return; } if (d < 220 && playing && !Story.cut && (!this.m || this.drip)) this.prep();
     if (!playing || Story.cut || Race.run || Foot.on || Gar.none) { this.near = Math.min(this.near, 0); return; } if (d < 75 && !this.hint) { this.hint = true; UI.toast('WKURW PANA B. Stań w czerwonym kółku: dostajesz BMW i 60 sekund na drift.', 6000); } else if (d > 250) this.hint = false;
     if (a > this.R + 2) this.near = 0; if (this.near < 0 || a > this.R || me.speed > 1.5 || me.tum || me.wreck) { this.near = Math.min(this.near, 0); return; } this.near += dt; if (this.near < .5) return; this.near = -1;
-    const no = Cop.mine ? 'Najpierw pozbądź się policji.' : Paka.job ? 'Najpierw dowieź to, co masz w aucie.' : ''; if (no) UI.toast(no, 3000); else this.start();
+    const no = Cop.mine ? 'Najpierw pozbądź się policji.' : Paka.job ? 'Najpierw dowieź to, co masz w aucie.' : Duel.run ? 'Najpierw skończ pojedynek.' : ''; if (no) UI.toast(no, 3000); else this.start();
   },
   drive(r, dt) {
     if (Story.cut || Foot.on) { this.finish(); return; } if (!playing) return; r.t -= dt; if (!r.go) { if (r.t <= 0) { r.go = true; r.t = this.TIME; score.cur = 0; if (Snd.ac) Snd.gong(); } this.hud(); return; }
