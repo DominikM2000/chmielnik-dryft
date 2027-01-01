@@ -84,7 +84,7 @@ gMt=max(dt,max(rs,sw));if(!gl_FrontFacing){diffuseColor.rgb=vec3(.035);gMt=1.;}`
       if (!q.visible) continue; const P = q.geometry.attributes.position.array, I = q.geometry.index?.array, n = I ? I.length : P.length / 3;
       for (let k = 0; k < n; k += 3) {
         const a = (I ? I[k] : k) * 3; if (P[a] > -1.4) continue; const b = (I ? I[k + 1] : k + 1) * 3, c = (I ? I[k + 2] : k + 2) * 3, ya = P[a + 1], yb = P[b + 1], yc = P[c + 1]; if (ya < y0 && yb < y0 && yc < y0 || ya > y1 && yb > y1 && yc > y1) continue;
-        const za = P[a + 2], zb = P[b + 2], zc = P[c + 2]; if (za < z0 && zb < z0 && zc < z0 || za > z1 && zb > z1 && zc > z1) continue; const D = (yb - ya) * (zc - za) - (yc - ya) * (zb - za); if (Math.abs(D) < 1e-9) continue;
+        const za = P[a + 2], zb = P[b + 2], zc = P[c + 2]; if (za < z0 && zb < z0 && zc < z0 || za > z1 && zb > z1 && zc > z1) continue; for (const i of [a, b, c]) { const y = P[i + 1], z = P[i + 2]; if (y > y0 && y < y1 && z > z0 && z < z1) best = Math.min(best, P[i] - (p.x - t * (y - p.y))); } /* wgnieciony róg blachy między punktami */ const D = (yb - ya) * (zc - za) - (yc - ya) * (zb - za); if (Math.abs(D) < 1e-9) continue;
         for (const [hy, hz] of H) { const y = p.y + hy - ya, z = p.z + hz - za, u = (y * (zc - za) - (yc - ya) * z) / D, v = ((yb - ya) * z - y * (zb - za)) / D; if (u < 0 || v < 0 || u + v > 1) continue; best = Math.min(best, P[a] + (P[b] - P[a]) * u + (P[c] - P[a]) * v - (p.x - t * hy)); }
       }
     }
