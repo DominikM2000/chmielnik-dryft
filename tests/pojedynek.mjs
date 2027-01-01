@@ -4,7 +4,7 @@ const touch = process.argv.includes('touch'), site = await serve(), brokers = [a
 const until = async (p, c, ms = 4000) => { for (const e = Date.now() + ms; Date.now() < e; await sleep(60)) if (await p.run(`return !!(${c})`)) return true; return false; };
 try {
   if (all.length < 2) throw open.find(r => r.status === 'rejected').reason; const [A, B] = all, both = f => Promise.all([f(A), f(B)]);
-  await both(p => p.run(`Net.URL=${JSON.stringify(brokers.map(b => b.url))};if(Gar.none){Gar.k.push('e36');Gar.save()}Cop.start=()=>{};Fuel.f=60;for(const m of MISJE)Story.st[m.id]=m.steps.length`));
+  await both(p => p.run(`Net.URL=${JSON.stringify(brokers.map(b => b.url))};if(Gar.none){Gar.k.push('e36');Gar.save()}window.CS=Cop.start;Cop.start=()=>{};Fuel.f=60;for(const m of MISJE)Story.st[m.id]=m.steps.length`));
   const code = await A.run(`cfg.nick='TestA';await UI.net(()=>Net.create(),'mk','x');camMode=1;return Net.code`); await B.run(`cfg.nick='TestB';await UI.net(()=>Net.join('${code}'),'jn','x');camMode=1`);
   ok((await both(p => until(p, 'others.size===1', 6000))).every(Boolean), 'both players are in'); await both(p => p.run('Foot.off();window.ID=[...others.keys()][0];Duel.TIME=4;Duel.CD=2;Duel.WAIT=6;me.vx=me.vz=0;me.dead=false'));
   // refused, then ignored
@@ -14,7 +14,7 @@ try {
   // a full duel: A earns more
   await A.run('Duel.ask(ID)'); await until(B, 'Duel.inv'); await B.run("$('poj').querySelector('.ok').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}))");
   ok((await both(p => until(p, 'Duel.run&&Duel.run.go', 5000))).every(Boolean), 'accepted: both start after the countdown'); await A.run('score.cur=3000;score.hold=9;bankDrift();score.cur=500;score.hold=9'); await B.run('score.cur=900;score.hold=9;bankDrift()');
-  ok(await until(B, 'Duel.run&&Duel.run.op>=3400', 2500), 'the other score is shown live'); ok((await both(p => until(p, 'Duel.res', 9000))).every(Boolean), 'the duel ends for both');
+  ok(await A.run('CS.call(Cop,Cop.units[0],"test");return !Cop.mine'), 'police leave a duel alone'); ok(await until(B, 'Duel.run&&Duel.run.op>=3400', 2500), 'the other score is shown live'); ok((await both(p => until(p, 'Duel.res', 9000))).every(Boolean), 'the duel ends for both');
   const [a, b] = await both(p => p.run('return Duel.res')); ok(a[0] === 1 && b[0] === -1 && a[2] === b[3] && b[2] === a[3] && a[2] >= 3400 && b[2] === 900, 'both agree on the winner and the points ' + JSON.stringify([a, b]));
   // leaving
   await A.run('Duel.ask(ID)'); await until(B, 'Duel.inv'); await B.run('Duel.answer(true)'); await until(A, 'Duel.run&&Duel.run.go', 5000); await B.run("Duel.quit('test')"); ok(await until(A, 'Duel.res&&Duel.res[0]===1') && await B.run('return Duel.res[0]===-1'), 'whoever gives up loses');

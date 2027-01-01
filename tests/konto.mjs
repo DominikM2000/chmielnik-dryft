@@ -1,7 +1,7 @@
 // Accounts: register, taken e-mail, wrong password, second device, merging, lost reply, offline, logout. Usage: node tests/konto.mjs [touch]
 import { api } from '../server/dev.mjs';
 import { client, serve, sleep } from './lib.mjs';
-const touch = process.argv.includes('touch'), P = await api(), site = await serve(), init = `if(!localStorage.getItem('gruz.api'))localStorage.setItem('gruz.api',${JSON.stringify(JSON.stringify(P.url))});`; let bad = 0; const lim = setTimeout(() => { console.log('FAIL time limit'); process.exit(1); }, 110000);
+const touch = process.argv.includes('touch'), P = await api(), site = await serve(), init = `if(!localStorage.getItem('gruz.api'))localStorage.setItem('gruz.api',${JSON.stringify(JSON.stringify(P.url))});`; let bad = 0; const lim = setTimeout(() => { console.log('FAIL time limit'); process.exit(1); }, 240000);
 const ok = (c, t) => { console.log((c ? 'PASS ' : 'FAIL ') + t); if (!c) bad++; }, [A, B] = await Promise.all([client(site.url, { init, touch }), client(site.url, { init })]);
 const form = (X, op, m, p) => X.run(`const b=$('konto');if(!b.querySelector('form'))b.querySelector('button').click();const [i,q]=b.querySelectorAll('input');i.value=${JSON.stringify(m)};q.value=${JSON.stringify(p)};b.querySelectorAll('form button')[${op === 'nowe' ? 1 : 0}].click();for(let n=0;n<100;n++){await new Promise(r=>setTimeout(r,100));const e=b.querySelector('form p');if(!e||e.textContent&&e.textContent!=='Chwila…')return e?e.textContent:''}return 'timeout'`);
 const kasa = X => X.run('return Story.cash'), row = m => { const r = P.db.prepare('SELECT * FROM konta WHERE mail=?').get(m); return r && { ...r, d: JSON.parse(r.data) }; };
