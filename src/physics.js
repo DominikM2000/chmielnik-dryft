@@ -196,10 +196,10 @@ class Car {
   damage(f, lx = 2, lz = 0) { if (this.wreck || f < 1.8) return 0; const d = Math.min(Math.pow(f - 1.6, 1.4) * .85, 70) * (this.mod ? this.mod.dmg : 1); this.hp = Math.max(0, this.hp - d); if (lx > 1) this.rad = Math.min(1, this.rad + d / 60); if (Math.abs(lz) > .3) this.pull = clamp(this.pull - Math.sign(lz) * d / 60, -1, 1); this.pull = clamp(this.pull + (Math.random() - .5) * d / 50, -1, 1); this.ruin(); return d; }
   ruin() { if (this.hp <= 0 && !this.wreck) { this.wreck = this.dead = true; this.hp = 0; } }
   // fry 0–1: rośnie tylko od ciągłej jazdy na odcinie. Pierwsze 6 s jest za darmo, w poślizgu grzeje się 3 razy wolniej,
-  // po odpuszczeniu stygnie. Przy 1 silnik pada na dobre
+  // po odpuszczeniu stygnie. Przy 1 silnik pada na dobre. Lepsze chłodzenie (c) wydłuża i jedno, i drugie
   oven(dt) {
-    if (this.blown) { this.warn = 3; this.blowT += dt; return; } this.hi = (this.hi || 0) + ((!this.dead && this.thr > .5 && this.rpm > this.eng.red * .9 ? 1 : 0) - (this.hi || 0)) * Math.min(1, dt * 3); const on = this.hi > .6, sl = this.speed > 4.5 && Math.abs(this.driftAngle()) > 11;
-    this.lt = on ? Math.min((this.lt || 0) + dt, 7) : Math.max((this.lt || 0) - dt * 2, 0); this.fry = clamp((this.fry || 0) + (on ? this.lt > 6 ? dt / 20 * (sl ? .33 : 1) : 0 : -dt / 9), 0, 1);
+    if (this.blown) { this.warn = 3; this.blowT += dt; return; } const c = this.mod ? this.mod.cool : 1; this.hi = (this.hi || 0) + ((!this.dead && this.thr > .5 && this.rpm > this.eng.red * .9 ? 1 : 0) - (this.hi || 0)) * Math.min(1, dt * 3); const on = this.hi > .6, sl = this.speed > 4.5 && Math.abs(this.driftAngle()) > 11;
+    this.lt = on ? Math.min((this.lt || 0) + dt, 6 * c + 1) : Math.max((this.lt || 0) - dt * 2, 0); this.fry = clamp((this.fry || 0) + (on ? this.lt > 6 * c ? dt / 20 / c * (sl ? .33 : 1) : 0 : -dt * c / 9), 0, 1);
     this.warn = Math.max(this.warn, this.fry > .7 ? 2 : this.fry > .35 ? 1 : 0); if (this.fry >= 1) { this.blown = this.wreck = this.dead = true; this.blowT = 0; this.warn = 3; }
   }
   get tShow() { return Math.max(this.temp, 88 + (this.fry || 0) * 45); }

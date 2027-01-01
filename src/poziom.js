@@ -8,7 +8,7 @@ const Lvl = {
   // ubrania za poziom: [poziom, rzecz, nazwa]
   UB: [[2, 'pN1', 'Nadruk Diamond Wear'], [3, 'pQ1', 'Joggery'], [4, 'pN2', 'Nadruk Polska'], [5, 'pX1', 'Szalik Polska'], [6, 'pN3', 'Nadruk Stal Rzeszów'], [6, 'pN4', 'Nadruk Resovia'], [7, 'pX2', 'Szalik Stal Rzeszów'], [7, 'pX3', 'Szalik Resovia'], [8, 'pN5', 'Nadruk JEBAĆ 60 I SĄD'], [10, 'pN6', 'Nadruk Bóg Honor Ojczyzna'], [12, 'pX4', 'Złoty łańcuch'], [14, 'pN7', 'Nadruk Nie mam wahy'], [16, 'pN8', 'Nadruk Laweta u Bulka'], [18, 'pP5', 'Złote spodnie'], [20, 'pT8', 'Złota góra']],
   // umiejętności, każda do 5: [nazwa, opis, zmiana na punkt]
-  UM: [['Król driftu', v => `+${v}% kasy za drift`, .06], ['Gadane', v => `−${v}% mandatu`, .06], ['Lekka noga', v => `−${v}% spalania`, .05], ['Twarda blacha', v => `−${v}% uszkodzeń`, .06]],
+  UM: [['Król driftu', v => `+${v}% kasy za drift`, .06], ['Gadane', v => `−${v}% mandatu`, .06], ['Obrotny', v => `+${v}% kasy za paczki i wyzwania`, .03], ['Twarda blacha', v => `−${v}% uszkodzeń`, .06]],
   // ---------- stan
   clean(d) { const n = (v, m) => Number.isInteger(v) ? clamp(v, 0, m) : 0, l = (a, m) => Array.from({ length: 4 }, (_, i) => n(a?.[i], m)); return { x: Math.round(clamp(Number.isFinite(d?.x) ? d.x : 0, 0, 1e7) * 100) / 100, r: Math.max(n(d?.r, this.MAX), 1), u: l(d?.u, 5) }; },
   pack() { return { x: this.x, r: this.r, u: [...this.u] }; }, load() { Object.assign(this, this.clean(store('poziom' + Top.SUF))); this.last = this.lvl; this.trim(); this.draw(); }, save() { store('poziom' + Top.SUF, this.pack()); },
@@ -18,6 +18,7 @@ const Lvl = {
   get all() { return this.x + this.XP.misja * MISJE.filter(m => Story.st[m.id] >= m.steps.length).length; }, get lvl() { const x = this.all; let l = 1; while (l < this.MAX && x >= this.need(l + 1)) l++; return l; },
   get free() { return this.lvl - 1 - this.u.reduce((a, b) => a + b); }, trim() { for (let i = 3; i >= 0; i--) while (this.free < 0 && this.u[i]) this.u[i]--; },
   um(i) { return this.u[i] * this.UM[i][2]; },
+  cash(n) { return Math.round(n * (1 + this.um(2))); }, // paczki i wyzwania
   // ---------- zdobywanie
   init() { const b = this.box = document.createElement('div'); b.id = 'poz'; b.innerHTML = '<b></b><i><u></u></i><span></span>'; $('purse').append(b); this.load(); Gar.load(OLDIE); Gar.build(); },
   gain(n) { if (!(n > 0)) return; if (Net.live && others.size) n *= this.TEAM; this.x = Math.round((this.x + n) * 100) / 100; this.save(); this.pop(n); Gar.gain(n); }, drift(q) { this.gain(Math.min(q / this.PTS, this.MAXD)); },

@@ -222,7 +222,7 @@ const Paka = {
       { t: 3.2, on: 'ja', cam: [[-4.4, 2.0, -1.4], [-5, 2.4, -2.2]], look: [[-1.2, 1.1, 3.2], [-.6, 1.3, 5]], fov: 50, do: s => { C(s).a.pack.visible = true; C(s).a.grin = 0; C(s).go(...st, 0, 1.6); } }
     ] });
   },
-  paid() { const k = this.job.k, tp = this.job.tp; if (!tp) { Lvl.gain(Lvl.XP[k]); Chal.hit('paka', 1); } this.job = null; this.save(); this.away = false; if (Gps.to === null) Gps.path = null; Story.gt = 9; if (tp) UI.toast('Doręczone, ale po teleporcie nie ma za to kasy.', 6000); else Story.pay(this.JOB[k].pay, k === 'szklo' ? 'Paczka dostarczona!' : 'Paka jarania doręczona! Pod wiatą czeka następna.'); if (Snd.ac) Snd.gong(); },
+  paid() { const k = this.job.k, tp = this.job.tp; if (!tp) { Lvl.gain(Lvl.XP[k]); Chal.hit('paka', 1); } this.job = null; this.save(); this.away = false; if (Gps.to === null) Gps.path = null; Story.gt = 9; if (tp) UI.toast('Doręczone, ale po teleporcie nie ma za to kasy.', 6000); else Story.pay(Lvl.cash(this.JOB[k].pay), k === 'szklo' ? 'Paczka dostarczona!' : 'Paka jarania doręczona! Pod wiatą czeka następna.'); if (Snd.ac) Snd.gong(); },
   // policja zabiera towar. Zwraca karę do doliczenia, a null, gdy nic nie wiózł
   bust() { if (!this.job) return null; const f = this.JOB[this.job.k].fine; this.job = null; this.save(); if (Gps.to === null) Gps.path = null; Story.gt = 9; return f; },
   // ---------- co klatkę

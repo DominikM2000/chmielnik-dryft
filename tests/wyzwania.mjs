@@ -11,6 +11,7 @@ try {
   await run('Story.total=0;window.paid=0;Chal.done=(o=>function(i,c){paid++;return o.call(this,i,c)})(Chal.done);window.bank=q=>{score.cur=q;bankDrift()}'); await run('bank(1200);bank(900)'); ok(await run('return Math.floor(Chal.p[0])===1200'), 'single-drift task takes the best, not the sum');
   await run('bank(Chal.POOL[0].G[0]+1)'); ok(await run('return Chal.g[0]===true'), 'one drift over the goal completes it');
   const r0 = await run('return Chal.R[0]'); ok(await run(`return Story.cash-cash0>=${r0[0]}&&Lvl.x-xp0>=${r0[1]}`), 'completing pays cash and XP'); const c1 = await run('return Story.cash');
+  ok(await run('const u=Lvl.u[2],r=[Lvl.cash(5000)];Lvl.u[2]=5;r.push(Lvl.cash(5000));Lvl.u[2]=u;return r.join()') === '5000,5750', 'the "Obrotny" skill pays up to 15% more for parcels and challenges');
   void c1; await run('bank(9999)'); ok(await run('return paid') === 1, 'a finished task does not pay again');
   await run('Paka.paid=(o=>function(){Chal.hit("paka",1)})(0);Paka.paid();Paka.paid()'); ok(await run('return Math.floor(Chal.p[1])===2&&!Chal.g[1]'), 'two of three parcels, not done');
   await run('Paka.paid()'); ok(await run('return Chal.g[1]===true'), 'the third parcel completes the parcel task');

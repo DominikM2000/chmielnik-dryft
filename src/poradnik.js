@@ -2,12 +2,12 @@
 // więc zapisuje się tylko to, czy poradnik jest włączony. Sam włącza się w nowej grze, a w menu można go włączyć każdemu
 const Guide = {
   on: 0, i: -1, at: 9, gt: 9, DR: 100,
-  get part() { return Gar.UL[cfg.car].n[2][0]; }, get cost() { return Gar.CO[2][2][0]; }, // pierwsze ulepszenie: hamulce, dostępne od 1. poziomu auta
+  get part() { return Gar.UL[cfg.car].n[0][0]; }, get cost() { return Gar.CO[0][2][0]; }, // pierwsze ulepszenie: moc, bo od razu ją czuć, dostępne od 1. poziomu auta
   get mission() { const L = Story.next.filter(q => !q.re); return L.find(q => q.m.pay) || L[0]; }, poor() { return Story.cash < Guide.cost; },
   S: [
     { t: 'Kup pierwsze auto', ok: () => !Gar.none, d: () => 'Idź za fioletową linią do wulkanizacji, stań przy aucie i wybierz „Kupuję”.' },
     { t: 'Wsiądź', ok: () => !Foot.on || Guide.sat, d: () => (TOUCH ? 'Stań przy swoim aucie i dotknij „Wsiądź”.' : `Stań przy swoim aucie i wciśnij ${keyName(keys.door)}. Tak samo wysiadasz.`) },
-    { t: 'Zrób pierwszy drift', ok: () => score.best >= Guide.DR, d: () => `Rozpędź się do 50 km/h, skręć i przytrzymaj ręczny${TOUCH ? '' : ' (' + keyName(keys.hb) + ')'} przez sekundę. Potrzebujesz ${Guide.DR} punktów w jednym drifcie.` },
+    { t: 'Zrób pierwszy drift', ok: () => score.best >= Guide.DR, d: () => `Rozpędź się do 50 km/h, skręć, przytrzymaj ręczny${TOUCH ? '' : ' (' + keyName(keys.hb) + ')'} przez sekundę i od razu wróć na gaz. Gaz trzyma ślizg. Potrzebujesz ${Guide.DR} punktów w jednym drifcie.` },
     { t: 'Zatankuj', ok: () => !!Fuel.used, to: () => Fuel.spots[0], d: () => `Pierwsze tankowanie jest gratis i dostajesz jeszcze ${zl(Fuel.BONUS)}. Stań w zielonym kółku na stacji.` },
     { t: 'Zamontuj pierwsze ulepszenie', ok: () => Object.values(Gar.c).some(c => c.s || c.u.some(v => v)), to: () => Guide.poor() ? Guide.mission?.p.at : Gar.SPOT, d: () => Guide.poor() ? `„${Guide.part}” kosztuje ${zl(Guide.cost)}, a masz ${zl(Story.cash)}. ` + (Guide.mission?.m.pay ? `Zarobisz na misji „${Guide.mission.m.name}”, daje ${zl(Guide.mission.m.pay)}.` : 'Zarobisz driftem i na paczkach.') : `Wjedź do BUŁEK GARAGE, stań w pomarańczowym kółku i kup „${Guide.part}” za ${zl(Guide.cost)}.` },
     { t: 'Zrób pierwszą misję', ok: () => MISJE.some(m => Story.st[m.id] >= m.steps.length), to: () => Guide.mission?.p.at, d: () => Guide.mission ? `Zatrzymaj się w żółtym kole. „${Guide.mission.m.name}” ${Guide.mission.m.pay ? 'daje ' + zl(Guide.mission.m.pay) : 'daje nowe ubranie'}.` : '' },

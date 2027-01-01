@@ -34,7 +34,7 @@ const Chal = {
     if (any) { this.save(); this.draw(); }
   },
   done(i, c) {
-    this.g[i] = true; const [k, x] = this.R[c.tier]; this.busy = true; Story.gain(k); Lvl.gain(x); this.busy = false; if (Snd.ac) Snd.gong();
+    this.g[i] = true; const x = this.R[c.tier][1], k = Lvl.cash(this.R[c.tier][0]); this.busy = true; Story.gain(k); Lvl.gain(x); this.busy = false; if (Snd.ac) Snd.gong();
     UI.toast(`Wyzwanie zrobione: ${c.def.t(c.goal)}. +${zl(k)} i ${x} XP.`, 6000); if (this.g.every(Boolean)) setTimeout(() => UI.toast('Wszystkie dzisiejsze wyzwania zrobione! Nowe po północy.', 6000), 1500);
   },
   tick(dt) {

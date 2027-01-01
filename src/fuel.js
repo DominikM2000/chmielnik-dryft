@@ -37,7 +37,7 @@ const Fuel = {
     this.station(dt);
   },
   burn(dt) {
-    if (this.pour || Pan.run) return; if (!me.dead) { const k = clamp(me.thr, 0, 1) * clamp(me.rpm / me.eng.red, 0, 1), v = me.speed; this.f -= (1 - Lvl.um(2)) * (1 - Gar.sp('fuel')) * (v * dt / 1000 * (this.KM[0] + this.KM[1] * clamp(me.thr, 0, 1)) + (v < 3 ? (this.IDLE[0] + this.IDLE[1] * k) * dt / 3600 : 0)); }
+    if (this.pour || Pan.run) return; if (!me.dead) { const k = clamp(me.thr, 0, 1) * clamp(me.rpm / me.eng.red, 0, 1), v = me.speed; this.f -= (1 - Gar.sp('fuel')) * (v * dt / 1000 * (this.KM[0] + this.KM[1] * clamp(me.thr, 0, 1)) + (v < 3 ? (this.IDLE[0] + this.IDLE[1] * k) * dt / 3600 : 0)); }
     if (this.f > 0) { this.dry = false; return; } this.f = 0; me.dead = true; if (!this.dry) { this.dry = true; me.stalled = false; this.save(); UI.toast('Bak pusty! ' + this.dryText(), 9000); }
   },
   dryText() { return 'Niech ktoś Cię zaciągnie na linie na stację albo zrób restart: ' + keyName(keys.start) + ', ' + zl(this.SERVICE + this.cost(this.TANK - this.f)) + '.'; },
