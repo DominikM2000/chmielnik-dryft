@@ -1,7 +1,7 @@
 // Device reports: what is sent, what is not, limits, opt-out. Usage: node tests/logi.mjs [touch]
 import { api } from '../server/dev.mjs'; import { client, serve, sleep } from './lib.mjs';
 const touch = process.argv.includes('touch'), P = await api(), site = await serve(); let bad = 0; const ok = (c, t) => { console.log((c ? 'PASS ' : 'FAIL ') + t); if (!c) bad++; }, lim = setTimeout(() => { console.log('FAIL time limit'); process.exit(1); }, 80000);
-const A = await client(site.url, { touch, init: `localStorage.setItem('gruz.api',${JSON.stringify(JSON.stringify(P.url))})` }), rows = () => P.db.prepare('SELECT * FROM logi').all().map(r => ({ ...r, d: JSON.parse(r.data) })), until = async f => { for (let i = 0; i < 60; i++) { if (f()) return true; await sleep(150); } return false; };
+const A = await client(site.url, { touch, init: `localStorage.setItem('gruz.api',${JSON.stringify(JSON.stringify(P.url))})` }), rows = () => P.db.prepare('SELECT * FROM logi').all().map(r => ({ ...r, d: JSON.parse(r.data) })).filter(r => !r.d.slady), until = async f => { for (let i = 0; i < 60; i++) { if (f()) return true; await sleep(150); } return false; };
 const post = b => fetch(P.url, { method: 'POST', headers: { Origin: new URL(site.url).origin }, body: JSON.stringify(b) }).then(r => r.status);
 try {
   ok(await until(() => rows().length === 1), 'a report arrives by itself after the start'); await A.run('cfg.nick="Tester";UI.play();const boom=()=>{throw Error("proba bledu")};setTimeout(boom,10);setTimeout(boom,20)'); await sleep(1500);

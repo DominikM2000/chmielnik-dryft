@@ -101,10 +101,10 @@ const LOAD = { p: 0, T: [], set(p, t) { if (t && t !== this.t && !t.startsWith('
   const tel = /[?&]touch\b/.test(location.search) || (matchMedia('(hover: none) and (pointer: coarse)').matches && navigator.maxTouchPoints > 0);
   const big = [['three.bundle',797218],['map',6831828],['extra',169833],['plac',8333],['orto',962376], ...(tel ? [['tel-assets',3390308],['tel-cars',6655286],['tel-trees',5749634]] : [['assets',17211559],['cars',8753893],['trees',15471057],['assets2',1608390]])];
   const code = [
-    'src/logi.js?v=60', 'src/touch.js?v=60', 'src/world.js?v=60', 'src/extras.js?v=60', 'src/gfx.js?v=60', 'src/physics.js?v=60', 'src/car-model.js?v=60', 'src/audio.js?v=60', 'src/net.js?v=60', 'src/trasa.js?v=60',
-    'src/voice.js?v=60', 'src/gps.js?v=60', 'src/board.js?v=60', 'src/cop-model.js?v=60', 'src/small-cars.js?v=60', 'src/m3.js?v=60', 'src/cop.js?v=60', 'src/story.js?v=60', 'src/fuel.js?v=60',
-    'src/kurier.js?v=60', 'src/postac.js?v=60', 'src/poziom.js?v=60', 'src/garaz.js?v=60', 'src/bulek-auta.js?v=60', 'src/poradnik.js?v=60', 'src/misje.js?v=60', 'src/ognisko.js?v=60', 'src/szurka.js?v=60', 'src/trzepanie.js?v=60', 'src/wika.js?v=60', 'src/wyzwania.js?v=60',
-    'src/styl.js?v=60', 'src/pan.js?v=60', 'src/pojedynek.js?v=60', 'src/apteka.js?v=60', 'src/admin.js?v=60', 'src/konto.js?v=60', 'src/main.js?v=60', 'src/ui.js?v=60'
+    'src/logi.js?v=61', 'src/slady.js?v=61', 'src/touch.js?v=61', 'src/world.js?v=61', 'src/extras.js?v=61', 'src/gfx.js?v=61', 'src/physics.js?v=61', 'src/car-model.js?v=61', 'src/audio.js?v=61', 'src/net.js?v=61', 'src/trasa.js?v=61',
+    'src/voice.js?v=61', 'src/gps.js?v=61', 'src/board.js?v=61', 'src/cop-model.js?v=61', 'src/small-cars.js?v=61', 'src/m3.js?v=61', 'src/cop.js?v=61', 'src/story.js?v=61', 'src/fuel.js?v=61',
+    'src/kurier.js?v=61', 'src/postac.js?v=61', 'src/poziom.js?v=61', 'src/garaz.js?v=61', 'src/bulek-auta.js?v=61', 'src/poradnik.js?v=61', 'src/misje.js?v=61', 'src/ognisko.js?v=61', 'src/szurka.js?v=61', 'src/trzepanie.js?v=61', 'src/wika.js?v=61', 'src/wyzwania.js?v=61',
+    'src/styl.js?v=61', 'src/pan.js?v=61', 'src/pojedynek.js?v=61', 'src/apteka.js?v=61', 'src/admin.js?v=61', 'src/konto.js?v=61', 'src/main.js?v=61', 'src/ui.js?v=61'
   ];
   // ciężkie pliki mają w adresie własny rozmiar zamiast numeru wydania: nowa wersja gry nie każe pobierać od nowa 24 MB, które się nie zmieniły
   const url = n => 'vendor/' + n + '.js?b=' + big.find(b => b[0] === n)[1], all = big.reduce((a, b) => a + b[1], 0), got = big.map(() => 0), say = () => LOAD.set(60 * got.reduce((a, b) => a + b, 0) / all, 'Pobieranie gry'), nap = ms => new Promise(r => setTimeout(r, ms));

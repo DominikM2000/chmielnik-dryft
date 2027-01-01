@@ -39,6 +39,7 @@ node tests/misje2.mjs         # misje Szurka i TRZEPANIE: kolejność, teksty, k
 node tests/karta.mjs          # odebrana karta graficzna: komunikat, powrót w to samo miejsce, bez pętli (też z: touch)
 node tests/wika.mjs           # misja „Kot Szurki”: teksty, wyścig, przegrana, wygrana, wypłata (też z: touch)
 node tests/logi.mjs            # raporty techniczne urządzeń: co wysyłają, czego nie, wyłącznik (też z: touch)
+node tests/slady.mjs           # gdzie, o której i co robią gracze: kwadraty mapy, godziny, liczniki, limit, wyłącznik (też z: touch)
 node tests/klatki.mjs          # telefon: automat trzymający 60 klatek, na udawanych pomiarach
 node tests/ladowanie.mjs       # ładowanie z procentami, lżejsze pliki na telefon (też z: touch)
 node tools/telefon.mjs         # buduje vendor/tel-*.js; uruchom po zmianie plików w vendor/
