@@ -175,12 +175,12 @@ const Rope = { step() { const o = rope && others.get(rope.id); if (!o) { if (rop
 // ---------- punkty za drift
 // koniec driftu z zaliczeniem punktów
 function bankDrift() { Styl.reset(); const q = Math.round(score.cur); score.cur = 0; score.mult = 1; score.hold = 0; if (q < 1) return; score.total += q; Pan.bank(q); Story.drift(q); Chal.hit('drift1', q); Chal.hit('driftsum', q); record(q); }
-function record(q) { if (!(q > score.best)) return; score.best = q; store('best', q); const w = Top.mine(q); if (q > 300) UI.toast('Nowy rekord! ' + q.toLocaleString('pl') + ' za jeden drift' + (w ? '. Miejsce ' + w + ' w topce!' : ''), 3000); }
+function record(q) { if (!(q > score.best)) return; score.best = q; store('best', q); Trasa.rec(q); const w = Top.mine(q); if (q > 300) UI.toast('Nowy rekord! ' + q.toLocaleString('pl') + ' za jeden drift' + (w ? '. Miejsce ' + w + ' w topce!' : ''), 3000); }
 // uderzenie albo restart w trakcie poślizgu kasuje punkty; drift już skończony (auto jedzie prosto) zostaje zaliczony
 function breakDrift() { if (score.cur && score.hold < 1.25) { bankDrift(); return; } const lost = score.cur > 50; Styl.reset(); score.cur = 0; score.mult = 1; score.hold = 0; if (lost) { UI.toast('Drift stracony'); keep(); } }
 // schowanie albo odświeżenie gry (telefon, wiadomość, brak pamięci) nie kasuje punktów
 addEventListener('pagehide', () => bankDrift()); document.addEventListener('visibilitychange', () => { if (document.hidden) bankDrift(); });
-function drift(dt) { Styl.tick(dt); const a = Math.abs(me.driftAngle()), s = me.speed; let on = a > 11 && (a < 100 || Styl.spin) && s > 4.5 && !(me.sinfo[0].d > 1.2); if (me.hitForce > 3.5) { if (score.cur > 100) breakDrift(); } if (on) { let near = 1; for (const o of others.values()) if (Math.hypot(o.car.x - me.x, o.car.z - me.z) < 9) near = 1.6; if (a < 100) score.cur += a * s * dt * .32 * score.mult * near; /* w piruecie płaci sam trik */ if (score.mult < Styl.BASE) score.mult = Math.min(score.mult + dt * .16, Styl.BASE); score.hold = 1.4; } else if (score.cur) { score.hold -= dt; if (score.hold <= 0) bankDrift(); } }
+function drift(dt) { Styl.tick(dt); Trasa.tick(); const a = Math.abs(me.driftAngle()), s = me.speed; let on = a > 11 && (a < 100 || Styl.spin) && s > 4.5 && !(me.sinfo[0].d > 1.2); if (me.hitForce > 3.5) { if (score.cur > 100) breakDrift(); } if (on) { let near = 1; for (const o of others.values()) if (Math.hypot(o.car.x - me.x, o.car.z - me.z) < 9) near = 1.6; if (a < 100) score.cur += a * s * dt * .32 * score.mult * near; /* w piruecie płaci sam trik */ if (score.mult < Styl.BASE) score.mult = Math.min(score.mult + dt * .16, Styl.BASE); score.hold = 1.4; } else if (score.cur) { score.hold -= dt; if (score.hold <= 0) bankDrift(); } }
 
 // ---------- inni gracze
 function clean(s, n) { return String(s ?? '').replace(/[<>&"'`]/g, '').slice(0, n); }
