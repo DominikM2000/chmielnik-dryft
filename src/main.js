@@ -222,7 +222,7 @@ function lighting() {
 
 // ---------- pętla
 let T0b = 0, last = 0, warnT = 0, fps = 60, cpuMs = 0, T0 = 0; const tick = (dt, t) => {
-  const i = input(dt); Story.thr = i.thr; if (!playing || Story.cut || Foot.on || Pan.run && !Pan.run.go) { i.brk = 0; i.thr = 0; i.hb = 1; if (Foot.on) i.steer = i.clutch = 0; } if (me.warn > 1 && t - warnT > 7 && playing) { warnT = t; Snd.ac && Snd.gong(); } Rope.step(); FX.smash(me, me.plow()); me.update(dt, i, { mu: SURF[cfg.surf].mu });
+  const i = input(dt); Story.thr = i.thr; if (!playing || Story.cut || Foot.on || Pan.run && !Pan.run.go || Race.run && !Race.run.go) { i.brk = 0; i.thr = 0; i.hb = 1; if (Foot.on) i.steer = i.clutch = 0; } if (me.warn > 1 && t - warnT > 7 && playing) { warnT = t; Snd.ac && Snd.gong(); } Rope.step(); FX.smash(me, me.plow()); me.update(dt, i, { mu: SURF[cfg.surf].mu });
   if (ghost > 0) { ghost -= dt; if (World.polyD(World.parks[0], me.x, me.z) > 1) ghost = 0; else if (ghost <= 0) { for (const o of others.values()) if (Math.hypot(o.car.x - me.x, o.car.z - me.z) < 4.6) ghost = .1; } }
   for (const [id, o] of others) { updOther(o, dt, id); if (o.buf.length) FX.smash(o.car, World.plow(o.car)); if (o.buf.length) bump(id, o, dt); } Cop.tick(dt); Story.tick(dt); Fuel.tick(dt); Paka.tick(dt); Lvl.tick(dt); Gar.tick(dt); Guide.tick(dt); Chal.tick(dt); Pan.tick(dt); Foot.tick(dt); me.cx = me.x; me.cz = me.z;
   holdRoad(dt); Gps.update(dt); if (playing) { hurt(); if (me.wreck && !hurt.w) wrecked(); hurt.w = me.wreck; }

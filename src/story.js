@@ -60,11 +60,11 @@ const Story = {
   done(id) { return this.st[id] >= MISJE.find(m => m.id === id).steps.length; }, /* after = misja, którą trzeba skończyć wcześniej */
   get next() { return MISJE.flatMap(m => m.steps[this.st[m.id]] && (!m.after || this.done(m.after)) ? [{ m, p: m.steps[this.st[m.id]], i: this.st[m.id] }] : []); },
   get now() { return this.next.find(q => q.i > 0); }, // misja w toku: do niej prowadzi nawigacja
-  goal() { const q = this.now; return q && !Paka.job && Gps.path ? q.p.goal + ', ' + Gps.km(Gps.len) : ''; },
-  dots(f) { for (const q of this.next) f(q.p.at[0], q.p.at[1], q.p.goal || q.m.name); },
+  goal() { const q = this.now; return q && !Race.run && !Paka.job && Gps.path ? q.p.goal + ', ' + Gps.km(Gps.len) : ''; },
+  dots(f) { if (Race.run) { f(...Race.FIN, 'meta'); return; } for (const q of this.next) f(q.p.at[0], q.p.at[1], q.p.goal || q.m.name); },
   tick(dt) {
     if (this.sh !== this.cash) { const d = this.cash - this.sh, k = Math.ceil(Math.abs(d) * Math.min(1, dt * 5)); this.sh = Math.abs(d) <= k ? this.cash : this.sh + Math.sign(d) * k; this.show(); }
-    this.live(dt); if (this.cut) { this.play(dt); return; } let b = null, bd = 1e9; for (const q of this.next) { const d = Math.hypot(q.p.at[0] - me.x, q.p.at[1] - me.z); if (d < bd) { bd = d; b = q; } } const M = this.mark; M.visible = !!b && bd < 500; if (M.visible) { M.position.set(b.p.at[0], World.ground(...b.p.at), b.p.at[1]); const k = 1 + Math.sin(T0 * 3) * .04; M.scale.set(k, 1, k); }
+    this.live(dt); if (this.cut) { this.play(dt); return; } if (Race.run) { Race.tick(dt); return; } let b = null, bd = 1e9; for (const q of this.next) { const d = Math.hypot(q.p.at[0] - me.x, q.p.at[1] - me.z); if (d < bd) { bd = d; b = q; } } const M = this.mark; M.visible = !!b && bd < 500; if (M.visible) { M.position.set(b.p.at[0], World.ground(...b.p.at), b.p.at[1]); const k = 1 + Math.sin(T0 * 3) * .04; M.scale.set(k, 1, k); }
     const w = this.now; if (w && !Fuel.low && !Paka.job && Gps.to === null && (this.gt += dt) > .7) { this.gt = 0; Gps.path = Gps.route(me.x, me.z, ...w.p.at); Gps.len = Gps.path ? Gps.path.reduce((a, p, i, l) => i ? a + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0, 0) : 0; }
     if (!playing || !b || bd > 45) { this.hint = null; this.near = 0; return; } if (this.hint !== b.p) { this.hint = b.p; UI.toast('Misja: ' + b.m.name + '. Zatrzymaj się w żółtym kole.', 5000); }
     if (bd < 5 && me.speed < 1.5 && !me.wreck && !me.tum) { this.near += dt; if (this.near > .5) { this.near = 0; if (Cop.mine) { UI.toast('Najpierw pozbądź się policji.', 3000); this.near = -4; } else this.start(b); } } else this.near = Math.min(this.near, 0);
@@ -107,7 +107,10 @@ const Story = {
   },
   glow() { let p = null; for (const m of MISJE) if (m.steps[0].live && (m.steps[0].on || this.cut?.p === m.steps[0] && !this.cut.b.room)) p = m.steps[0]; const L = Lt.flame; if (!p || me.flame > 0 || Story.cars.some(u => u.lit)) return; if (L.blue) { L.blue = 0; L.color.setHex(0xffa040); L.distance = 8; } if (Cop.units.some(u => u.lit)) return; L.position.set(p.o[0], World.ground(...p.o) + .8, p.o[1]); L.intensity = (TIMES[cfg.time].lamp ? 16 : 5) * (1 + .18 * Math.sin(T0 * 13) + .12 * Math.sin(T0 * 31)); },
   end() {
-    const c = this.cut; if (!c) return; this.cut = null; Lt.cab.distance = c.ld; Lt.cab.color.setHex(0xffa468); for (const k in c.p.A) c.p.A[k].hide(); for (const u of this.cars) { u.m.root.visible = false; u.ph = 0; u.lit = 0; } this.cars = []; if (c.p.off) c.p.off(); if (c.p.set) c.p.set.visible = false; document.body.classList.remove('cut'); this.box.hidden = true; this.box.classList.remove('dark'); camMode = c.cam; Cine.p = null; cs.p.y = 0; acts = {}; if (c.p.done) { c.p.done(); return; }
-    const { m, i } = c.q; this.st[m.id] = i + 1; this.gt = 9; Gps.path = null; if (m.steps[i + 1]) { this.save(); UI.toast('Nowy cel: ' + m.steps[i + 1].goal + '. Jedź fioletową linią.', 6000); } else { Gar.gain(Lvl.XP.misja); if (m.gift) { this.save(); Szafa.add(m.gift[0], m.gift[1]); if (m.pay) this.gain(m.pay); UI.toast(`Misja „${m.name}” zaliczona! ${m.pay ? `+${m.pay.toLocaleString('pl')} zł. ` : ''}W szafie masz nową rzecz: ${m.gift[2]}.`, 7000); } else this.pay(m.pay, 'Misja „' + m.name + '” zaliczona!'); if (Snd.ac) Snd.gong(); }
+    const c = this.cut; if (!c) return; this.cut = null; Lt.cab.distance = c.ld; Lt.cab.color.setHex(0xffa468); for (const k in c.p.A) c.p.A[k].hide(); for (const u of this.cars) { u.m.root.visible = false; u.ph = 0; u.lit = 0; } this.cars = []; if (c.p.off) c.p.off(); if (c.p.set) c.p.set.visible = false; document.body.classList.remove('cut'); this.box.hidden = true; this.box.classList.remove('dark'); camMode = c.cam; Cine.p = null; cs.p.y = 0; acts = {}; if (c.p.done) { c.p.done(); return; } this.finish(c.q.m, c.q.i);
+  },
+  // krok misji zaliczony: następny cel albo nagroda
+  finish(m, i) {
+    this.st[m.id] = i + 1; this.gt = 9; Gps.path = null; if (m.steps[i + 1]) { this.save(); UI.toast('Nowy cel: ' + m.steps[i + 1].goal + '. Jedź fioletową linią.', 6000); } else { Gar.gain(Lvl.XP.misja); if (m.gift) { this.save(); Szafa.add(m.gift[0], m.gift[1]); if (m.pay) this.gain(m.pay); UI.toast(`Misja „${m.name}” zaliczona! ${m.pay ? `+${m.pay.toLocaleString('pl')} zł. ` : ''}W szafie masz nową rzecz: ${m.gift[2]}.`, 7000); } else this.pay(m.pay, 'Misja „' + m.name + '” zaliczona!'); if (Snd.ac) Snd.gong(); }
   }
 };
