@@ -19,7 +19,7 @@ Static site on GitHub Pages: plain JavaScript and three.js, no bundler, no packa
 | `src/kurier.js` | two courier jobs with a random house as the goal: Young Pawel at Delikatesy (scene, 5000 zl, twice a calendar day) and the carport (question box, 300 zl, no limit); sculpted heads, dogs, carport, clothes rack |
 | `src/small-cars.js` | Nissan Micra and VW Polo, drawn in code on top of `CopCar.shell` |
 | `src/postac.js` | player character: `Look` (14 small numbers -> figure, menu tab, sanitising), `Szafa` (wardrobe: bought items and 4 outfits, synced with the account; items a player starts with are counted in `START`, so new ones go at the end of the lists in `Look.O` and are unlocked with `Szafa.add`) and `Foot` (leaving the car, walking, its camera, collisions, network fields 23-27 of the position message) |
-| `src/konto.js` | optional player account: menu login, syncing localStorage progress with `server/` |
+| `src/konto.js` | required player account, accepted by an admin (new accounts and every next device wait, `czeka`): menu login, syncing localStorage progress with `server/` |
 | `src/poziom.js` | account level: XP, rewards, skills; friends receive just the level (`lv`) |
 | `src/garaz.js` | `Gar`: start on foot and the first car at the tyre shop, BUŁEK GARAGE (`SPOT`), owned cars, level, upgrades and engines per car (`me.mod` multiplies torque, grip, brakes, cooling and damage of the own car only). `CARS.*.bad` + a `small` engine = front-wheel drive starter car; a big engine turns the same car into rear-wheel drive |
 | `src/bulek-auta.js` | `PlacAuta`: static tow truck, E39 and E36 with an open bonnet on the BUŁEK GARAGE yard, called from `Gar.front()` and `Gar.place()` |
