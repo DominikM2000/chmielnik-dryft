@@ -16,7 +16,7 @@ const Disco = {
 };
 MISJE.push({
   id: 'gmina', name: 'Włam się do gminy', pay: 5000, steps: [{
-    at: [-1817, -853], o: [-1817, -853], yaw: Math.PI, me: [-3.5, 3.6, .25], lum: 2.4, H: 40,
+    at: [-1817, -853], o: [-1817, -853], yaw: Math.PI, me: [-3.5, 3.6, .25], lum: 2.4, H: 40, cicho: 1,
     cast: {
       bocian: { look: [2, 0, 1, 0, 1, 1, 0, 1, 0, 1, 2, 2, 0, 1, 0, 0, 0], share: 'bocian' }, lysy: EKIPA.lysy, dodo: { look: [1, 1, 1, 0, 3, 2, 1, 1, 0, 0, 0, 4, 1, 1, 0, 0, 0], share: 'dodo' }, jawor: EKIPA.jawor, bulek: EKIPA.bulek,
       majster: { look: [1, 2, 1, 1, 1, 5, 2, 1, 0, 0, 0, 1, 1, 3, 0, 0, 0] }, murarz: { look: [2, 1, 2, 1, 0, 0, 1, 0, 0, 0, 2, 2, 2, 3, 0, 0, 0] }, mlody: { look: [0, 0, 0, 0, 1, 3, 0, 2, 0, 0, 0, 4, 2, 0, 0, 0, 0] }
