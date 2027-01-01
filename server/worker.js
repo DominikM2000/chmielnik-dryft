@@ -23,7 +23,7 @@ const devOf = v => { if (!/^[0-9a-f]{12}$/.test(String(v || ''))) throw new Err(
 // Sieć gracza: skrót adresu IP liczony osobno dla każdego konta, samego adresu baza nie zna. IPv6 zmienia końcówkę co chwilę, więc liczy się pierwsza połowa.
 // Telefon na LTE dostaje co chwilę inny adres, dlatego inna sieć niczego nie blokuje: konta pilnuje akceptacja urządzeń, a sieć jest podpowiedzią dla admina
 const netOf = async (salt, ip) => (await sha(salt + '|siec|' + (ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip))).slice(0, 12);
-const RAZEM = 18e4;
+const RAZEM = 18e4, MAXDEV = 2, ILE = '(SELECT COUNT(*) FROM urzadzenia w WHERE w.mail = ?1 AND w.ok = 1)'; // konto gracza ma najwyżej tyle urządzeń; konto admina bez limitu
 // Urządzenie na koncie: pierwsze wchodzi samo, każde następne czeka na admina. Admin wchodzi z każdego. Zwraca, na co czeka gracz: '' | 'konto' | 'telefon'
 async function device(db, k, q, ip, now) {
   const dev = devOf(q.dev), net = await netOf(k.salt, ip), opis = String(q.opis || '').replace(/[<>&"'`]/g, '').slice(0, 40), zna = await db.prepare('SELECT ok, t, siec FROM urzadzenia WHERE mail = ?1 AND dev = ?2').bind(k.mail, dev).first();
@@ -36,7 +36,7 @@ async function device(db, k, q, ip, now) {
 async function who(db, tok, now) { const r = typeof tok === 'string' && await db.prepare('SELECT k.mail, k.data, k.rev, k.pid, k.admin, k.salt, k.ok, s.dev FROM sesje s JOIN konta k ON k.mail = s.mail WHERE s.tok = ?1 AND s.koniec > ?2').bind(await sha(tok), now).first(); if (!r) throw new Err('sesja', 401); return r; }
 // wejście do gry: ważna sesja z tego samego urządzenia i zgoda admina. Sesje sprzed akceptacji nie znają urządzenia, więc przypisują się do pierwszego, które się zgłosi
 async function player(db, q, ip, now) {
-  const u = await who(db, q.tok, now), dev = devOf(q.dev); if (!u.dev) { await db.prepare("UPDATE sesje SET dev = ?1 WHERE tok = ?2 AND dev = ''").bind(dev, await sha(q.tok)).run(); await db.prepare('INSERT INTO urzadzenia (mail, dev, ok, od, t) VALUES (?1, ?2, 1, ?3, 0) ON CONFLICT (mail, dev) DO UPDATE SET ok = 1').bind(u.mail, dev, now).run(); } else if (u.dev !== dev) throw new Err('sesja', 401);
+  const u = await who(db, q.tok, now), dev = devOf(q.dev); if (!u.dev) { await db.prepare("UPDATE sesje SET dev = ?1 WHERE tok = ?2 AND dev = ''").bind(dev, await sha(q.tok)).run(); await db.prepare(`INSERT INTO urzadzenia (mail, dev, ok, od, t) SELECT ?1, ?2, ${ILE} < ${MAXDEV}, ?3, 0 WHERE true ON CONFLICT (mail, dev) DO NOTHING`).bind(u.mail, dev, now).run(); } else if (u.dev !== dev) throw new Err('sesja', 401);
   const czeka = await device(db, u, q, ip, now); if (czeka) throw new Err('czeka', 403, { czeka }); return u;
 }
 const boss = async (db, q, now) => { const u = await who(db, q.tok, now); if (!u.admin) throw new Err('admin', 403); return u; };
@@ -59,17 +59,25 @@ const OPS = {
     const u = await player(db, q, ip, now), r = await db.prepare('UPDATE konta SET data = ?1, pid = ?2, rev = rev + 1 WHERE mail = ?3 AND rev = ?4 RETURNING rev').bind(sezOf(q.data), pidOf(q.pid), u.mail, q.rev | 0).first();
     if (!r) throw new Err('stare', 409, state(await who(db, q.tok, now))); return { rev: r.rev };
   },
+  // Jedno konto gra w jednym miejscu: wjazd do gry (start) zabiera jazdę poprzedniemu urządzeniu, a ono dowiaduje się o tym przy najbliższym zgłoszeniu
+  async gram(db, q, ip, now) {
+    const u = await player(db, q, ip, now), r = await db.prepare("UPDATE konta SET gra = ?1 WHERE mail = ?2 AND (?3 = 1 OR gra = '' OR gra = ?1) RETURNING gra").bind(q.dev, u.mail, q.start === true ? 1 : 0).first(); if (!r) throw new Err('naraz', 409); return {};
+  },
   // akceptacja przez admina: lista czekających kont i urządzeń oraz konta, na których ktoś grał naraz z dwóch sieci
   async lista(db, q, ip, now) {
     await boss(db, q, now); const nick = "COALESCE(json_extract(k.data, '$.nick'), '') AS nick", A = async s => (await db.prepare(s).all()).results;
-    return { konta: await A(`SELECT k.mail, ${nick}, k.od, COALESCE((SELECT opis FROM urzadzenia u WHERE u.mail = k.mail ORDER BY u.od LIMIT 1), '') AS opis FROM konta k WHERE k.ok = 0 ORDER BY k.od LIMIT 30`),
+    const ma = await A("SELECT u.mail, u.dev, u.opis, u.t FROM urzadzenia u WHERE u.ok = 1 AND EXISTS (SELECT 1 FROM urzadzenia w WHERE w.mail = u.mail AND w.ok = 0) ORDER BY u.t");
+    return { max: MAXDEV, ma, konta: await A(`SELECT k.mail, ${nick}, k.od, COALESCE((SELECT opis FROM urzadzenia u WHERE u.mail = k.mail ORDER BY u.od LIMIT 1), '') AS opis FROM konta k WHERE k.ok = 0 ORDER BY k.od LIMIT 30`),
       telefony: await A(`SELECT u.mail, ${nick}, u.dev, u.opis, u.od, EXISTS (SELECT 1 FROM urzadzenia w WHERE w.mail = u.mail AND w.ok = 1 AND w.siec = u.siec) AS znana FROM urzadzenia u JOIN konta k ON k.mail = u.mail WHERE k.ok = 1 AND u.ok = 0 ORDER BY u.od LIMIT 30`),
       razem: await A(`SELECT u.mail, ${nick}, SUM(u.razem) AS n FROM urzadzenia u JOIN konta k ON k.mail = u.mail GROUP BY u.mail HAVING n > 0 ORDER BY n DESC LIMIT 10`) };
   },
   // zgoda albo odmowa. Odmowa kasuje tylko konto, które nigdy nie miało zgody; przy urządzeniu znika samo urządzenie i jego sesje
   async akceptuj(db, q, ip, now) {
     await boss(db, q, now); const mail = mailOf(q.mail), del = async (t, w = '', ...v) => db.prepare(`DELETE FROM ${t} WHERE mail = ?1${w}`).bind(mail, ...v).run();
-    if (q.co === 'telefon') { const dev = devOf(q.cel), r = await db.prepare(q.on === true ? 'UPDATE urzadzenia SET ok = 1 WHERE mail = ?1 AND dev = ?2 AND ok = 0 RETURNING dev' : 'DELETE FROM urzadzenia WHERE mail = ?1 AND dev = ?2 AND ok = 0 RETURNING dev').bind(mail, dev).first(); if (!r) throw new Err('brak', 404); if (q.on !== true) await del('sesje', ' AND dev = ?2', dev); return { mail }; }
+    if (q.co === 'telefon') {
+      // zamiast: urządzenie, które ustępuje miejsca nowemu, gdy konto ma już komplet
+      const dev = devOf(q.cel), jest = await db.prepare('SELECT 1 AS n FROM urzadzenia WHERE mail = ?1 AND dev = ?2 AND ok = 0').bind(mail, dev).first(); if (!jest) throw new Err('brak', 404); if (q.on === true && q.zamiast) { const z = devOf(q.zamiast); await del('urzadzenia', ' AND dev = ?2 AND ok = 1', z); await del('sesje', ' AND dev = ?2', z); }
+      const r = await db.prepare(q.on === true ? `UPDATE urzadzenia SET ok = 1 WHERE mail = ?1 AND dev = ?2 AND ok = 0 AND ${ILE} < ${MAXDEV} RETURNING dev` : 'DELETE FROM urzadzenia WHERE mail = ?1 AND dev = ?2 AND ok = 0 RETURNING dev').bind(mail, dev).first(); if (!r) throw new Err('komplet', 409); if (q.on !== true) await del('sesje', ' AND dev = ?2', dev); return { mail }; }
     const r = await db.prepare(q.on === true ? 'UPDATE konta SET ok = 1 WHERE mail = ?1 AND ok = 0 RETURNING mail' : 'DELETE FROM konta WHERE mail = ?1 AND ok = 0 RETURNING mail').bind(mail).first(); if (!r) throw new Err('brak', 404); if (q.on !== true) { await del('sesje'); await del('urzadzenia'); } return { mail };
   },
   // admin nadaje i zabiera uprawnienia innym kontom; pierwszego ustawia właściciel bazy: UPDATE konta SET admin = 1 WHERE mail = '...'

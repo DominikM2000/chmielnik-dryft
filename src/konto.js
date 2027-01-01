@@ -15,6 +15,9 @@ const Konto = {
   get need() { return !!this.API && (!this.tok || !!this.czeka); },
   stop() { if (!this.need) return false; if (this.tok) { this.pull(); $('err').textContent = this.CZ[this.czeka]; } else { this.form = true; this.draw(); $('err').textContent = 'Zaloguj się albo załóż konto, żeby grać.'; this.box.querySelector('input')?.focus(); } this.box.scrollIntoView?.({ block: 'nearest' }); return true; },
   CZ: { konto: 'Konto czeka na akceptację admina. Gra sama sprawdza, czy już można grać.', telefon: 'To nowe urządzenie na Twoim koncie. Czeka na akceptację admina.' },
+  // Jedno konto jeździ w jednym miejscu: przy wjeździe do gry i potem co 10 s. Gdy na konto wjechał ktoś inny, tutaj jest pauza. Brak sieci niczego nie przerywa
+  async gram(start = false) { if (!this.tok || this.czeka) return; this.g = 0; try { await this.ask({ op: 'gram', tok: this.tok, start }); } catch (e) { if (e.code === 'naraz') this.zajete = true; } this.pauza(); },
+  pauza() { if (!this.zajete || !playing || Story.cut) return; this.zajete = false; bankDrift(); UI.escape(); if (playing) UI.escape(); /* pierwsze mogło zamknąć tylko mapę */ if (Net.live) UI.leave(); this.push(); const t = 'Ktoś gra teraz na Twoim koncie na innym urządzeniu, więc tu masz pauzę.'; $('err').textContent = t; UI.toast(t, 8000); }, g: 0, zajete: false,
   // ten sam numer urządzenia co w raportach (logi.js)
   get dev() { let d = store('dev'); if (!/^[0-9a-f]{12}$/.test(d || '')) store('dev', d = this.pid().slice(0, 12)); return d; },
   get opis() { const u = navigator.userAgent, m = /Android[^;)]*; ([^;)]+)/.exec(u)?.[1]; return (/iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || /Mac/.test(u) && navigator.maxTouchPoints > 1 ? 'iPad' : /Android/.test(u) ? 'Android ' + (m && m !== 'K' ? m : '') : /Windows/.test(u) ? 'Komputer Windows' : /Mac/.test(u) ? 'Mac' : 'Inne urządzenie').trim().slice(0, 40); },
@@ -48,7 +51,7 @@ const Konto = {
   pid() { return Array.from(crypto.getRandomValues(new Uint8Array(8)), v => v.toString(16).padStart(2, '0')).join(''); },
   get dirty() { return !!this.tok && !this.czeka && JSON.stringify(this.now()) !== JSON.stringify(this.base); },
   // paliwo ubywa cały czas, więc samo paliwo leci najwyżej raz na minutę
-  tick() { if (!this.tok || this.busy || Story.cut) return; if (this.admin && ++this.a > 11) { this.a = 0; Admin.check(); } if (this.czeka) { if (++this.w > 1) { this.w = 0; this.pull(); } return; } if (this.lost) { this.pull(); return; } const n = this.now(), b = this.base || {}; if (JSON.stringify({ ...n, waha: 0 }) !== JSON.stringify({ ...b, waha: 0 }) || ++this.w > 11 && this.dirty) this.push(); }, w: 0, a: 10,
+  tick() { this.pauza(); if (!this.tok || this.busy || Story.cut) return; if (playing && !this.czeka && ++this.g > 1) this.gram(); if (this.admin && ++this.a > 11) { this.a = 0; Admin.check(); } if (this.czeka) { if (++this.w > 1) { this.w = 0; this.pull(); } return; } if (this.lost) { this.pull(); return; } const n = this.now(), b = this.base || {}; if (JSON.stringify({ ...n, waha: 0 }) !== JSON.stringify({ ...b, waha: 0 }) || ++this.w > 11 && this.dirty) this.push(); }, w: 0, a: 10,
   async pull() { if (!this.tok || this.busy || Story.cut) return; this.busy = true; try { this.meet(await this.ask({ op: 'stan', tok: this.tok })); this.lost = false; } catch (e) { this.lost = e.code !== 'sesja' && e.code !== 'czeka'; } this.busy = false; this.draw(); if (!this.lost) await this.push(); },
   async push(bye) {
     if (!this.dirty || (bye ? this.sent : this.busy || Story.cut)) return; this.busy = true; this.w = 0;
