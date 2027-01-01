@@ -20,7 +20,7 @@ MISJE.push({
   id: 'ognisko', name: 'Ognisko', pay: 0, gift: ['pJ', 3, 'koszula z zygami w rogu'], steps: [{
     at: [-4152.5, -1446], o: [-4152.5, -1458], yaw: Math.PI / 2, me: [-12, 0, 0], live: 1, lum: 0,
     cast: {
-      dodo: { look: [1, 1, 1, 0, 3, 2, 1, 1, 0, 0, 0, 4, 1, 1, 0, 0, 0], p: [2, -.42, Math.PI], sit: 1, pose: 'sit' }, bocian: { look: [2, 0, 1, 0, 1, 1, 0, 1, 0, 1, 2, 2, 0, 1, 0, 0, 0], p: [2, .78, Math.PI], sit: 1, pose: 'sit' }, korek: { look: [1, 1, 1, 0, 1, 3, 0, 2, 0, 0, 0, 1, 1, 0, 0, 0, 0], p: [.55, 2, Math.PI / 2], sit: 1, pose: 'beer' },
+      dodo: { share: 'dodo', look: [1, 1, 1, 0, 3, 2, 1, 1, 0, 0, 0, 4, 1, 1, 0, 0, 0], p: [2, -.42, Math.PI], sit: 1, pose: 'sit' }, bocian: { share: 'bocian', look: [2, 0, 1, 0, 1, 1, 0, 1, 0, 1, 2, 2, 0, 1, 0, 0, 0], p: [2, .78, Math.PI], sit: 1, pose: 'sit' }, korek: { look: [1, 1, 1, 0, 1, 3, 0, 2, 0, 0, 0, 1, 1, 0, 0, 0, 0], p: [.55, 2, Math.PI / 2], sit: 1, pose: 'beer' },
       g1: { look: [1, 1, 2, 0, 1, 0, 2, 0, 0, 2, 1, 3, 0, 0, 0, 0, 0], p: [-.6, 2, Math.PI / 2], sit: 1, pose: 'sit' }, g2: { look: [1, 2, 1, 1, 0, 2, 3, 0, 0, 3, 0, 0, 3, 3, 0, 0, 0], p: [.7, -2, -Math.PI / 2], sit: 1, pose: 'beer' }, g3: { look: [0, 1, 0, 0, 5, 3, 0, 1, 0, 0, 1, 6, 1, 1, 0, 0, 0], p: [-.45, -2, -Math.PI / 2], sit: 1, pose: 'sit' },
       matka: { look: [0, 2, 1, 1, 4, 1, 0, 0, 1, 0, 0, 3, 2, 3, 0, 0, 0] }
     },
