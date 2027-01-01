@@ -8,6 +8,8 @@ const ENGINES = {
   jz: { name: '3.0 single turbo (2JZ swap)', short: '2JZ', cyl: 6, idle: 850, red: 7800, tq: [[900, 200], [2500, 300], [3600, 560], [4800, 700], [6300, 680], [7800, 520]], turbo: 1.5, spool: 1.7, I: .17, hp: 600, pops: 1.2, snd: { bank: 0, f: [[80, 1.2, 5], [180, 1, 5], [410, .8, 6], [870, .5, 4], [1700, .25, 4]], pipe: .014, g: .55, noise: .26, drive: 2, width: .95, uneven: .08 } },
   ls: { name: '6.2 V8 (LS3 swap)', short: 'V8', cyl: 8, idle: 780, red: 6900, tq: [[800, 380], [2000, 470], [3500, 550], [4600, 575], [5900, 530], [6900, 430]], turbo: 0, I: .2, hp: 436, pops: .7, snd: { bank: 1, f: [[72, 1.3, 5], [150, 1.1, 5], [330, .7, 5], [720, .4, 4]], pipe: .0135, g: .5, noise: .25, drive: 1.9, width: 1.15, uneven: .1 } },
   s85: { name: '5.0 V10 (M5 S85 swap)', short: 'V10', cyl: 10, idle: 900, red: 8250, tq: [[900, 280], [2500, 400], [4500, 490], [6100, 520], [7500, 480], [8250, 420]], turbo: 0, I: .15, hp: 507, pops: .5, snd: { bank: 2, f: [[140, .7, 5], [390, 1, 6], [900, .9, 6], [1900, .55, 5]], pipe: .008, g: .5, noise: .22, drive: 1.9, width: .75, uneven: .12 } },
+  // own: tylko w jednym aucie, nie do przełożenia
+  s58: { name: '3.0 biturbo R6 (S58)', short: 'S58', own: 1, cyl: 6, idle: 800, red: 7200, tq: [[800, 260], [1700, 470], [2750, 650], [5500, 650], [6250, 573], [7200, 455]], turbo: 1.1, spool: 4.2, I: .15, hp: 510, pops: 1.3, snd: { bank: 0, f: [[105, 1.1, 5], [245, 1, 5], [560, .8, 5], [1250, .5, 4], [2400, .25, 4]], pipe: .0108, g: .55, noise: .26, drive: 2.1, width: .9, uneven: .14 } },
   m57: { name: '3.0 diesel, wirus (330d M57)', short: '30d', cyl: 6, idle: 700, red: 4900, tq: [[700, 220], [1400, 480], [2000, 620], [3000, 600], [4000, 470], [4900, 280]], turbo: 1.2, spool: 2.6, I: .24, hp: 270, pops: 0, diesel: 1, snd: { bank: 0, f: [[70, 1.1, 5], [160, .8, 5], [900, .5, 4], [2300, .55, 5]], pipe: .012, g: .35, noise: .55, drive: 1.7, width: .55, uneven: .14 } },
   // małe silniki aut na start: seryjne, bez wirusa, napęd na przód. like: dźwięk liczony raz i wspólny
   g10: { name: '1.0 16V (CG10)', short: '1.0', small: 1, cyl: 4, idle: 850, red: 6400, tq: [[850, 52], [2000, 68], [4000, 79], [5200, 74], [6400, 56]], turbo: 0, I: .09, hp: 55, pops: 0, snd: { bank: 0, f: [[120, .9, 5], [290, 1, 6], [640, .8, 5], [1500, .5, 4]], pipe: .0098, g: .5, noise: .4, drive: 1.7, width: .7, uneven: .24 } },
@@ -29,7 +31,9 @@ const CARS = {
   micra: { name: 'Nissan Micra', gen: 'K11, 1992–2002', mass: 1010, wb: 2.36, tr: 1.35, front: .72, rear: .64, w: .79, wf: .51, fwd: 1, bad: { g: .86, st: .62, br: .7, k: .62 }, paint: 'titan', eng: 'g10' },
   polo: { name: 'VW Polo', gen: '6N, 1994–1999', mass: 1060, wb: 2.407, tr: 1.40, front: .76, rear: .55, w: .828, wf: .51, eng: 'm57' },
   astra: { name: 'Opel Astra G kombi', gen: 'Astra G, 1998–2004', mass: 1190, wb: 2.606, tr: 1.47, front: .86, rear: .82, w: .855, wf: .51, fwd: 1, bad: { g: .84, st: .52, br: .74, k: .5 }, paint: 'red', eng: 'x16' },
-  a3: { name: 'Audi A3 8L', gen: '8L, 1996–2003', mass: 1160, wb: 2.513, tr: 1.50, front: .87, rear: .77, w: .868, wf: .51, fwd: 1, bad: { g: .9, st: .66, br: .8, k: .72 }, paint: 'green', eng: 'a16' }
+  a3: { name: 'Audi A3 8L', gen: '8L, 1996–2003', mass: 1160, wb: 2.513, tr: 1.50, front: .87, rear: .77, w: .868, wf: .51, fwd: 1, bad: { g: .9, st: .66, br: .8, k: .72 }, paint: 'green', eng: 'a16' },
+  // pro: własne prowadzenie. g = przyczepność, k = twardość zawieszenia, h = wysokość środka masy, i = opór przed obrotem (cięższe wolniej się przerzuca), br = hamulce
+  g80: { name: 'M3 G80', gen: 'Seria 3, od 2020', mass: 1750, wb: 2.857, tr: 1.62, front: .84, rear: 1.09, w: .95, wf: .50, pro: { g: 1.2, k: 1.1, h: .54, i: 1.2, br: 1.2 }, eng: 's58' }
 };
 // bad: auto na start z małym silnikiem: napęd na przód, przyczepność, tempo kierownicy, hamulce i twardość zawieszenia jako część normalnych.
 // Duży silnik to swap razem z napędem na tył i zawieszeniem, więc wtedy bad nie działa
@@ -42,7 +46,7 @@ const TR = .315, DT = 1 / 240, G0 = c => c.gear !== 0;
 class Car {
   constructor(cfg) { this.cfg = cfg; this.x = 0; this.z = 0; this.yaw = 0; this.vx = this.vz = this.r = 0; this.w = [0, 0, 0, 0]; this.we = 80; this.gear = 1; this.clutch = 1; this.boost = 0; this.ax = this.ay = 0; this.steer = 0; this.thr = 0; this.cut = 0; this.shiftT = 0; this.revHold = 0; this.y = 0; this.vy = 0; this.pitch = this.roll = 0; this.vp = this.vr = 0; this.slip = [0, 0, 0, 0]; this.sinfo = [{}, {}, {}, {}]; this.wy = [0, 0, 0, 0]; this.N = [0, 0, 0, 0]; this.acc = 0; this.hitForce = 0; this.angF = 0; this.hbk = 0; this.brk = 0; this.upT = 0; this.temp = 82; this.dead = false; this.limp = false; this.limHits = 0; this.comp = [0, 0, 0, 0]; this.wyS = null; this.absF = [1, 1, 1, 1]; this.FX = this.FZ = 0; this.ext = null; this.hp = 100; this.pull = 0; this.rad = 0; this.wreck = false; this.setup(); }
   setup() {
-    const c = this.spec = CARS[this.cfg.car], e = this.eng = ENGINES[this.cfg.eng]; this.m = c.mass; const bad = this.bad = c.fwd && e.small ? c.bad : null, wf = bad ? .62 : c.wf; this.fwd = !!bad; this.a = c.wb * (1 - wf); this.b = c.wb * wf; this.Iz = this.m * 1.6; this.hcg = .52; this.Ip = this.m * 1.35; this.Ir = this.m * .36; this.N0 = [this.m * 9.81 * this.b / c.wb / 2, this.m * 9.81 * this.a / c.wb / 2]; this.kS = [31000, 29000]; this.cS = [2700, 2600]; this.arb = [9000, 4500]; if (bad) { this.hcg = .58; for (const q of [this.kS, this.arb]) for (const i of [0, 1]) q[i] *= bad.k; for (const i of [0, 1]) this.cS[i] *= bad.k * .8; }
+    const c = this.spec = CARS[this.cfg.car], e = this.eng = ENGINES[this.cfg.eng]; this.m = c.mass; const bad = this.bad = c.fwd && e.small ? c.bad : null, wf = bad ? .62 : c.wf; this.fwd = !!bad; this.a = c.wb * (1 - wf); this.b = c.wb * wf; this.Iz = this.m * 1.6; this.hcg = .52; this.Ip = this.m * 1.35; this.Ir = this.m * .36; this.N0 = [this.m * 9.81 * this.b / c.wb / 2, this.m * 9.81 * this.a / c.wb / 2]; this.kS = [31000, 29000]; this.cS = [2700, 2600]; this.arb = [9000, 4500]; if (bad) { this.hcg = .58; for (const q of [this.kS, this.arb]) for (const i of [0, 1]) q[i] *= bad.k; for (const i of [0, 1]) this.cS[i] *= bad.k * .8; } const pro = this.pro = c.pro; if (pro) { this.hcg = pro.h; this.Iz *= pro.i; for (const q of [this.kS, this.cS, this.arb]) for (const i of [0, 1]) q[i] *= pro.k; }
     this.final = e.small ? e.diesel ? 3.0 : 3.9 : e.diesel ? 2.35 : e.red > 7500 ? 3.62 : 3.23; const x0 = c.wb / 2, t = c.tr / 2;
     // środek masy przesunięty względem środka rozstawu osi pomijamy w kolizjach, liczymy w siłach
     this.wp = [[this.a, -t], [this.a, t], [-this.b, -t], [-this.b, t]]; this.cgx = x0 - this.a;
@@ -73,7 +77,7 @@ class Car {
     }
     if (this.gear === 0) this.shiftT = Math.max(this.shiftT, 0);
     this.shiftT -= dt; this.thr += clamp(thr - this.thr, -dt * 12, dt * 9); this.brk = brk; this.hbk = inp.hb;
-    const mu0 = env.mu * (bad ? bad.g : 1) * (this.mod ? this.mod.mu : 1) * TYRES[this.cfg.tyre].g * (env.mu > .7 && this.cfg.tyre === 'stud' ? .62 : 1);
+    const mu0 = env.mu * (bad ? bad.g : this.pro ? this.pro.g : 1) * (this.mod ? this.mod.mu : 1) * TYRES[this.cfg.tyre].g * (env.mu > .7 && this.cfg.tyre === 'stud' ? .62 : 1);
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
     this.mus = this.wp.map(([px, pz], i) => {
       const lx = px + this.cgx, wx = this.x + lx * c + pz * s, wz = this.z - lx * s + pz * c, o = World.info(wx, wz, this.sinfo[i]); o.x = wx; o.z = wz; this.wy[i] = World.ground(wx, wz, {});
@@ -103,7 +107,7 @@ class Car {
     let SF = 0, SP = 0, SR = 0; for (let i = 0; i < 4; i++) { F[i] = clamp(F[i], 0, 26000); SF += F[i]; SP += F[i] * this.wp[i][0]; SR -= F[i] * this.wp[i][1]; }
     this.vy += (SF / this.m - g) * dt; this.y += this.vy * dt; this.vp += (SP + this.FX * this.hcg) / this.Ip * dt; this.pitch += this.vp * dt; this.vr += (SR - this.FZ * this.hcg) / this.Ir * dt; this.roll += this.vr * dt; this.pitch = clamp(this.pitch, -.6, .6); this.roll = clamp(this.roll, -.6, .6);
     { const S = this.wyS, q = this.wp, gr = -(S[1] + S[3] - S[0] - S[2]) / 2 / (q[1][1] - q[0][1]); this.airT = SF < 60 ? (this.airT || 0) + dt : 0; this.cf = Math.min(1, SF / (this.m * g)); if (this.canRoll && (Math.abs(this.roll - gr) > .46 || this.airT > .3)) { this.startTumble(); return; } }
-    let FX = 0, FZ = 0, MZ = 0; const bk = (this.mod ? this.mod.brk : 1) * (this.bad ? this.bad.br : 1), brkF = this.brk * 3000 * bk, brkR0 = this.brk * 1300 * bk;
+    let FX = 0, FZ = 0, MZ = 0; const bk = (this.mod ? this.mod.brk : 1) * (this.bad ? this.bad.br : this.pro ? this.pro.br : 1), brkF = this.brk * 3000 * bk, brkR0 = this.brk * 1300 * bk;
     const vden = [], fx = [], fk = [];
     for (let i = 0; i < 4; i++) {
       const [px, pz] = this.wp[i], front = i < 2; const N = Math.max(F[i], 20); this.N[i] = N;
