@@ -32,9 +32,14 @@ const Gps = {
   list() {
     const p = $('phb'); p.replaceChildren(); if (TOUCH && !$('phx')) { const x = this.btn($('phone'), 'Zamknij', '', () => this.show(false)); x.id = 'phx'; } if (TOUCH) $('phx').hidden = !!this.ask; const el = (t, x, c, q = p) => { const e = document.createElement(t); e.textContent = x; if (c) e.className = c; q.append(e); return e; };
     if (this.ask) { const o = others.get(this.ask.id); if (!o) { this.ask = null; return this.show(this.open); } el('h3', o.cfg.nick); el('p', this.ask.h ? 'siedzi w rowie i prosi o wyciągnięcie na linie. Jedziesz?' : 'udostępnia Ci lokalizację. Jedziesz?'); el('p', this.km(Math.hypot(o.car.x - me.x, o.car.z - me.z)) + ' stąd', 'dim'); this.btn(p, `Akceptuj (${keyName(keys.yes)})`, 'ok', () => this.answer(true)); this.btn(p, `Odrzuć (${keyName(keys.no)})`, 'no', () => this.answer(false)); return; }
-    el('h3', 'Ekipa'); if (!others.size) { el('p', 'Nie ma tu jeszcze nikogo. Kliknij Graj online w menu' + (TOUCH ? '' : ' (Esc)') + '.', 'dim'); return; }
+    el('h3', 'Ekipa'); if (!others.size) { el('p', 'Nie ma tu jeszcze nikogo. Kliknij Graj online w menu' + (TOUCH ? '' : ' (Esc)') + '.', 'dim'); this.again(p, el); return; }
     for (const [id, o] of others) { const r = document.createElement('div'); r.className = 'row' + (this.sel === id ? ' on' : ''); r.dataset.id = id; el('b', o.cfg.nick, '', r); el('span', this.km(Math.hypot(o.car.x - me.x, o.car.z - me.z)), 'dim', r); r[TOUCH ? 'onpointerdown' : 'onclick'] = r.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); this.sel = this.sel === id ? null : id; this.list(); }; p.append(r); if (this.sel === id) this.btn(p, 'Udostępnij lokalizację', 'ok', () => this.share(id)), this.btn(p, 'Wyciągnij mnie z rowu', 'sos', () => this.share(id, 1)); }
-    if (this.to !== null) this.btn(p, 'Zakończ trasę', 'no', () => this.stop()); else el('p', (TOUCH ? 'Dotknij gracza' : 'Kliknij gracza prawym') + ', żeby wysłać mu lokalizację albo poprosić o wyciągnięcie z rowu.', 'dim');
+    if (this.to !== null) this.btn(p, 'Zakończ trasę', 'no', () => this.stop()); else el('p', (TOUCH ? 'Dotknij gracza' : 'Kliknij gracza prawym') + ', żeby wysłać mu lokalizację albo poprosić o wyciągnięcie z rowu.', 'dim'); this.again(p, el);
+  },
+  // zaliczone misje można przejechać jeszcze raz, bez wypłaty
+  again(p, el) {
+    const L = MISJE.filter(m => Story.done(m.id)), r = Story.re; if (!L.length) return; el('h3', 'Misje jeszcze raz'); if (r) { el('p', `Trwa powtórka: „${r.m.name}”.`, 'dim'); this.btn(p, 'Przerwij powtórkę', 'no', () => { Story.stop(); this.show(false); }); return; }
+    el('p', 'Zaliczone misje bez wypłaty:', 'dim'); for (const m of L) this.btn(p, m.name, 'ok', () => { if (Story.again(m.id)) this.show(false); });
   },
   share(id, h) { Net.send({ t: 'loc', b: id, h: h ? 1 : 0 }); UI.toast((h ? 'Prośba o wyciągnięcie i lokalizacja wysłane do: ' : 'Lokalizacja wysłana do: ') + others.get(id).cfg.nick); this.show(false); },
   got(d) { if (d.b !== Net.id || !others.has(d.from) || (this.ask && this.ask.id !== d.from)) return; this.ask = { id: d.from, h: !!d.h, end: performance.now() + 30000 }; if (Snd.ac) Snd.gong(); this.show(this.open); },

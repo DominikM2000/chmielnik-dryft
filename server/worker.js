@@ -41,6 +41,11 @@ const OPS = {
     const u = await who(db, q.tok, now), mail = mailOf(q.mail); if (!u.admin) throw new Err('admin', 403); if (mail === u.mail) throw new Err('sam', 400);
     const r = await db.prepare('UPDATE konta SET admin = ?1 WHERE mail = ?2 RETURNING mail').bind(q.on === true ? 1 : 0, mail).first(); if (!r) throw new Err('brak', 404); return { mail, admin: q.on === true };
   },
+  // zapomniane hasło: admin ustawia nowe, starego nikt nie widzi. Stare sesje znikają, więc wejdzie tylko ten, kto zna nowe. Konta innego admina nie da się tak przejąć
+  async haslo(db, q, ip, now) {
+    const u = await who(db, q.tok, now), mail = mailOf(q.mail), key = keyOf(q.key); if (!u.admin) throw new Err('admin', 403); await limit(db, 'haslo|' + u.mail, 20, now); const k = await db.prepare('SELECT admin FROM konta WHERE mail = ?1').bind(mail).first(); if (!k) throw new Err('brak', 404); if (k.admin) throw new Err('chroniony', 403);
+    const salt = rnd(16), r = await db.prepare('UPDATE konta SET salt = ?1, hash = ?2 WHERE mail = ?3 AND admin = 0 RETURNING mail').bind(salt, await sha(salt + key), mail).first(); if (!r) throw new Err('chroniony', 403); await db.prepare('DELETE FROM sesje WHERE mail = ?1').bind(mail).run(); await db.prepare('DELETE FROM proby WHERE k = ?1').bind(await sha('mail|' + mail)).run(); return { mail };
+  },
   // raport z urządzenia; e-mail tylko z ważnej sesji, nigdy z treści zapytania: jeden wiersz na uruchomienie gry, nadpisywany co minutę, kasowany po 30 dniach
   async log(db, q, ip, now) {
     const id = String(q.id), dev = String(q.dev); if (!/^[0-9a-f]{16}$/.test(id) || !/^[0-9a-f]{12}$/.test(dev)) throw new Err('dane', 400); const data = dataOf(q.data); await limit(db, 'log|' + ip, 200, now); let mail = ''; if (q.tok) try { mail = (await who(db, q.tok, now)).mail; } catch (e) { if (!(e instanceof Err)) throw e; }

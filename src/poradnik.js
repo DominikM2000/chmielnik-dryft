@@ -3,7 +3,7 @@
 const Guide = {
   on: 0, i: -1, at: 9, gt: 9, DR: 100,
   get part() { return Gar.UL[cfg.car].n[2][0]; }, get cost() { return Gar.CO[2][2][0]; }, // pierwsze ulepszenie: hamulce, dostępne od 1. poziomu auta
-  get mission() { return Story.next.find(q => q.m.pay) || Story.next[0]; }, poor() { return Story.cash < Guide.cost; },
+  get mission() { const L = Story.next.filter(q => !q.re); return L.find(q => q.m.pay) || L[0]; }, poor() { return Story.cash < Guide.cost; },
   S: [
     { t: 'Kup pierwsze auto', ok: () => !Gar.none, d: () => 'Idź za fioletową linią do wulkanizacji, stań przy aucie i wybierz „Kupuję”.' },
     { t: 'Wsiądź', ok: () => !Foot.on || Guide.sat, d: () => (TOUCH ? 'Stań przy swoim aucie i dotknij „Wsiądź”.' : `Stań przy swoim aucie i wciśnij ${keyName(keys.door)}. Tak samo wysiadasz.`) },

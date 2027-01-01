@@ -33,7 +33,24 @@ const Pan = {
   start() {
     dropRope(); bankDrift(); if (Board.open) Board.show(false); if (Gps.open) Gps.show(false); const K = ['hp', 'pull', 'rad', 'temp'], own = {}; for (const k of K) own[k] = me[k]; this.res.hidden = true; clearTimeout(this.rt); this.run = { t: this.CD, go: false, p: 0, own, out: 0 }; this.swap(); Object.assign(me, { hp: 100, pull: 0, rad: 0, temp: 82, wreck: false }); me.place(...this.AT, this.YAW); me.dead = false; ghost = this.CD + 2; this.mood(0); this.say(0); this.box.hidden = false; this.hud();
   },
-  swap() { rebuild(); if (Net.live) Net.send({ t: 'cfg', c: pubCfg() }); },
+  // ZAMIANA AUT BEZ PRZYCIĘCIA: BMW powstaje raz, gdy gracz zbliża się do boiska, i po kilka części na klatkę trafia do karty graficznej.
+  // Potem BMW i auto gracza tylko się wymieniają. Budowanie przy każdym wjeździe zatrzymywało telefony na 0,3–0,7 s i zostawiało w pamięci stare bryły
+  m: null, own: null, drip: null,
+  prep() {
+    if (!this.m) { const m = this.m = CarModel.build(this.car, { tex }); this.clean0(); Snd.prep?.(this.car.eng); this.drip = []; m.root.traverse(q => { if (q.isMesh || q.isSprite) { this.drip.push([q, q.visible, q.frustumCulled]); q.visible = false; } }); this.dr = 0; fade(m, true); m.root.visible = true; m.root.scale.setScalar(1e-4); scene.add(m.root); return; }
+    const L = this.drip; if (!L) return; for (let i = Math.max(0, this.dr - 5); i < this.dr; i++) L[i][0].visible = false; if (this.dr >= L.length) { this.ready(); return; } this.m.root.position.set(me.x, me.y + 1, me.z); for (const e = Math.min(L.length, this.dr + 5); this.dr < e; this.dr++) { L[this.dr][0].visible = true; L[this.dr][0].frustumCulled = false; }
+  },
+  ready() { if (!this.drip) return; for (const [q, v, f] of this.drip) { q.visible = v; q.frustumCulled = f; } this.drip = null; this.m.root.scale.setScalar(1); scene.remove(this.m.root); },
+  // zapamiętane całe blachy: wgniecenia robią własne kopie, więc następny przejazd zaczyna się prostym autem
+  clean0() { const m = this.m; for (const q of m.bonnet || []) q.own = 0; this.pg = [m.panels.map(q => q.geometry), m.pl.position.clone()]; },
+  flatten() { const m = this.m; if (!m.dents) return; m.dents = 0; m.panels.forEach((q, i) => { if (q.geometry !== this.pg[0][i]) { q.geometry.dispose(); q.geometry = this.pg[0][i]; } q.own = 0; }); m.pl.position.copy(this.pg[1]); },
+  // ktoś zmienił ustawienia auta w menu w trakcie przejazdu: nowe BMW już jest, a własne auto trzeba zbudować po powrocie
+  built() { if (this.run && this.own) { this.m = model; this.clean0(); this.old = true; } },
+  swap() {
+    if (this.run) { if (!this.m) { this.m = CarModel.build(this.car, { tex }); this.clean0(); } this.ready(); this.flatten(); this.own = model; this.old = false; scene.remove(model.root); putModel(this.m); }
+    else { const o = this.own; this.own = null; scene.remove(this.m.root); if (this.old) { disposeModel(o); model = null; rebuild(); } else putModel(o); }
+    if (Net.live) Net.send({ t: 'cfg', c: pubCfg() });
+  },
   bank(q) { const r = this.run; if (r && r.go) r.p += q; },
   // koniec: własne auto wraca w to samo miejsce, w takim stanie, w jakim było
   finish(why = '') {
@@ -65,7 +82,7 @@ const Pan = {
     const [x, z] = this.MID, d = Math.hypot(me.x - x, me.z - z), f = Foot.on ? Foot : me, on = d < 220; if ((this.at += dt) > this.EVERY && !this.run && playing && !document.hidden) this.sync();
     this.g.visible = d < 500; this.a.g.visible = on; this.lab.visible = on && d < 90; if (on) { const y = Math.atan2(-(f.z - z), f.x - x); this.a.yaw += Cop.wrap(y - this.a.yaw) * (1 - Math.exp(-dt * 5)); this.a.up = this.lvl > 2 ? Math.abs(Math.sin(T0 * 7)) * .22 : 0; this.a.tick(dt); if (!this.run && this.lvl && (this.calm = (this.calm || 0) + dt) > 12) { this.calm = 0; this.mood(0); } }
     const r = this.run, a = Math.hypot(me.x - this.AT[0], me.z - this.AT[1]); this.ring.visible = !r && d < 400; if (this.ring.visible) { const k = 1 + Math.sin(T0 * 3) * .04; this.ring.scale.set(k, 1, k); }
-    if (r) { this.drive(r, dt); return; }
+    if (r) { this.drive(r, dt); return; } if (d < 220 && playing && !Story.cut && (!this.m || this.drip)) this.prep();
     if (!playing || Story.cut || Race.run || Foot.on || Gar.none) { this.near = Math.min(this.near, 0); return; } if (d < 75 && !this.hint) { this.hint = true; UI.toast('WKURW PANA B. Stań w czerwonym kółku: dostajesz BMW i 60 sekund na drift.', 6000); } else if (d > 250) this.hint = false;
     if (a > this.R + 2) this.near = 0; if (this.near < 0 || a > this.R || me.speed > 1.5 || me.tum || me.wreck) { this.near = Math.min(this.near, 0); return; } this.near += dt; if (this.near < .5) return; this.near = -1;
     const no = Cop.mine ? 'Najpierw pozbądź się policji.' : Paka.job ? 'Najpierw dowieź to, co masz w aucie.' : ''; if (no) UI.toast(no, 3000); else this.start();

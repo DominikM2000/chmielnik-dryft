@@ -105,7 +105,7 @@ MISJE.push({
       ];
     },
     off() { this.reset(); this.room.visible = false; },
-    done() { const m = MISJE.find(q => q.id === 'wika'); Story.st.wika = 1; Story.save(); Story.start({ m, p: m.steps[1], i: 1 }); }
+    done() { const m = MISJE.find(q => q.id === 'wika'); Story.mark1(m, 1); Story.start({ m, p: m.steps[1], i: 1 }); }
   }, {
     goal: 'Wyścig z Szurką', at: [-1545, -351], o: [-1545, -351], yaw: 1.38, me: [0, -1.6, 0], lum: 2.2, cars: { szu: { of: 'wika' } },
     beats: [{ t: 3.2, cap: 'WYŚCIG POD KLUB', cam: [[7.5, .9, 1.2], [6.2, .8, .2]], look: [0, .7, 0], fov: 46, do: s => { s.C.szu.at(0, 1.7, 0); s.snd(q => q.starter(true)); } }],

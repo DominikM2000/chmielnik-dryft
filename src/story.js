@@ -35,7 +35,7 @@ class Actor {
 
 const lerp3 = ([a, b], k) => a.map((v, i) => lerp(v, b[i], k));
 const Story = {
-  cut: null, cars: [], st: {}, cash: 0, near: 0, gt: 9,
+  cut: null, cars: [], re: null, st: {}, cash: 0, near: 0, gt: 9,
   load() { const s = store('misje') || {}; this.cash = clamp(r2(+s.kasa) || 0, -1e9, 1e9); /* można mieć minus */ for (const m of MISJE) this.st[m.id] = clamp(s.st?.[m.id] | 0, 0, m.steps.length); },
   init() {
     this.load();
@@ -58,9 +58,13 @@ const Story = {
   // układ scenki: środek i kierunek z misje.js; [w przód, w prawo] → świat
   frame(p) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); return (x, z) => [p.o[0] + x * c + z * s, p.o[1] - x * s + z * c]; },
   done(id) { return this.st[id] >= MISJE.find(m => m.id === id).steps.length; }, /* after = misja, którą trzeba skończyć wcześniej */
-  get next() { return MISJE.flatMap(m => m.steps[this.st[m.id]] && (!m.after || this.done(m.after)) ? [{ m, p: m.steps[this.st[m.id]], i: this.st[m.id] }] : []); },
-  get now() { return this.next.find(q => q.i > 0); }, // misja w toku: do niej prowadzi nawigacja
-  goal() { const q = this.now; return q && !Race.run && !Paka.job && Gps.path ? q.p.goal + ', ' + Gps.km(Gps.len) : ''; },
+  get next() { return MISJE.flatMap(m => m.steps[this.st[m.id]] && (!m.after || this.done(m.after)) ? [{ m, p: m.steps[this.st[m.id]], i: this.st[m.id] }] : []).concat(this.re ? [{ m: this.re.m, p: this.re.m.steps[this.re.i], i: this.re.i, re: 1 }] : []); },
+  // MISJA JESZCZE RAZ (re): zaliczona misja od pierwszego kroku, bez kasy, punktów i prezentu. Postęp na koncie się nie zmienia, więc powtórki nie ma po odświeżeniu gry
+  at(m) { return this.re && this.re.m === m ? this.re.i : this.st[m.id]; }, mark1(m, i) { if (this.re?.m === m) this.re.i = i; else { this.st[m.id] = i; this.save(); } },
+  again(id) { const m = MISJE.find(q => q.id === id); if (!m || !this.done(id) || this.cut || Race.run) return false; this.re = { m, i: 0 }; this.gt = 9; Gps.path = null; UI.toast(`Misja „${m.name}” jeszcze raz, bez wypłaty. Jedź fioletową linią.`, 5000); return true; },
+  stop() { if (!this.re || this.cut || Race.run) return; this.re = null; Gps.path = null; this.hint = null; },
+  get now() { return this.next.find(q => q.re) || this.next.find(q => q.i > 0); }, // misja w toku: do niej prowadzi nawigacja
+  goal() { const q = this.now; return q && !Race.run && !Paka.job && Gps.path ? (q.p.goal || q.m.name) + ', ' + Gps.km(Gps.len) : ''; },
   dots(f) { if (Race.run) { f(...Race.FIN, 'meta'); return; } for (const q of this.next) f(q.p.at[0], q.p.at[1], q.p.goal || q.m.name); },
   tick(dt) {
     if (this.sh !== this.cash) { const d = this.cash - this.sh, k = Math.ceil(Math.abs(d) * Math.min(1, dt * 5)); this.sh = Math.abs(d) <= k ? this.cash : this.sh + Math.sign(d) * k; this.show(); }
@@ -103,7 +107,7 @@ const Story = {
   light() { const l = Lt.cab, b = this.cut.b; if (!b.cam) return; const a = Array.isArray(b.look[0]) ? lerp3(b.look, sstep(0, 1, clamp(this.cut.t / this.cut.d, 0, 1))) : b.look, q = this.cut.F(a[0], a[2]), y0 = this.floor(this.cut), p = V3(q[0], y0 + a[1] + .7, q[1]), d = cam.position.distanceTo(p); p.lerp(cam.position, Math.min(.9, 1.7 / d)); l.position.copy(p); l.distance = b.far || 7; l.color.setHex(0xffe4d0); l.intensity = TIMES[cfg.time].lamp ? (b.far ? 26 : 5) * (b.noc ?? 1) : b.lum ?? this.cut.p.lum ?? 0; },
   // ludzie siedzą na miejscu, zanim gracz ruszy misję (live w misje.js); blask ogniska bierze lampkę płomienia, bo nowe światło = nowe shadery
   SIT: -.38, live(dt) {
-    for (const m of MISJE) { const p = m.steps[0]; if (!p.live) continue; const on = !this.cut && !this.st[m.id] && Math.hypot(cam.position.x - p.o[0], cam.position.z - p.o[1]) < 130; if (on !== !!p.on && !(this.cut && this.cut.p === p)) { p.on = on; p.set.visible = on; const F = this.frame(p); if (on && p.reset) p.reset(); for (const k in p.A) { const a = p.A[k], r = p.cast[k]; a.y0 = undefined; if (on && r.sit) { a.sit = true; a.up = this.SIT; a.pose(r.pose, true).at(...F(r.p[0], r.p[1]), p.yaw + r.p[2]); } else a.hide(); } } if (p.on) { for (const k in p.A) p.A[k].tick(dt); p.fire(dt); } }
+    for (const m of MISJE) { const p = m.steps[0]; if (!p.live) continue; const on = !this.cut && !this.at(m) && Math.hypot(cam.position.x - p.o[0], cam.position.z - p.o[1]) < 130; if (on !== !!p.on && !(this.cut && this.cut.p === p)) { p.on = on; p.set.visible = on; const F = this.frame(p); if (on && p.reset) p.reset(); for (const k in p.A) { const a = p.A[k], r = p.cast[k]; a.y0 = undefined; if (on && r.sit) { a.sit = true; a.up = this.SIT; a.pose(r.pose, true).at(...F(r.p[0], r.p[1]), p.yaw + r.p[2]); } else a.hide(); } } if (p.on) { for (const k in p.A) p.A[k].tick(dt); p.fire(dt); } }
   },
   glow() { let p = null; for (const m of MISJE) if (m.steps[0].live && (m.steps[0].on || this.cut?.p === m.steps[0] && !this.cut.b.room)) p = m.steps[0]; const L = Lt.flame; if (!p || me.flame > 0 || Story.cars.some(u => u.lit)) return; if (L.blue) { L.blue = 0; L.color.setHex(0xffa040); L.distance = 8; } if (Cop.units.some(u => u.lit)) return; L.position.set(p.o[0], World.ground(...p.o) + .8, p.o[1]); L.intensity = (TIMES[cfg.time].lamp ? 16 : 5) * (1 + .18 * Math.sin(T0 * 13) + .12 * Math.sin(T0 * 31)); },
   end() {
@@ -111,6 +115,6 @@ const Story = {
   },
   // krok misji zaliczony: następny cel albo nagroda
   finish(m, i) {
-    this.st[m.id] = i + 1; this.gt = 9; Gps.path = null; if (m.steps[i + 1]) { this.save(); UI.toast('Nowy cel: ' + m.steps[i + 1].goal + '. Jedź fioletową linią.', 6000); } else { Gar.gain(Lvl.XP.misja); if (m.gift) { this.save(); Szafa.add(m.gift[0], m.gift[1]); if (m.pay) this.gain(m.pay); UI.toast(`Misja „${m.name}” zaliczona! ${m.pay ? `+${m.pay.toLocaleString('pl')} zł. ` : ''}W szafie masz nową rzecz: ${m.gift[2]}.`, 7000); } else this.pay(m.pay, 'Misja „' + m.name + '” zaliczona!'); if (Snd.ac) Snd.gong(); }
+    const re = this.re?.m === m; this.gt = 9; Gps.path = null; if (re && !m.steps[i + 1]) { this.re = null; UI.toast(`Misja „${m.name}” przejechana jeszcze raz. Kasa była za pierwszym razem.`, 6000); if (Snd.ac) Snd.gong(); return; } this.mark1(m, i + 1); if (m.steps[i + 1]) { UI.toast('Nowy cel: ' + m.steps[i + 1].goal + '. Jedź fioletową linią.', 6000); } else { Gar.gain(Lvl.XP.misja); if (m.gift) { this.save(); Szafa.add(m.gift[0], m.gift[1]); if (m.pay) this.gain(m.pay); UI.toast(`Misja „${m.name}” zaliczona! ${m.pay ? `+${m.pay.toLocaleString('pl')} zł. ` : ''}W szafie masz nową rzecz: ${m.gift[2]}.`, 7000); } else this.pay(m.pay, 'Misja „' + m.name + '” zaliczona!'); if (Snd.ac) Snd.gong(); }
   }
 };

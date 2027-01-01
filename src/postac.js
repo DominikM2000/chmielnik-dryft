@@ -75,19 +75,30 @@ const Look = {
 };
 
 // SZAFA: ubrania gracza i cztery zapisane zestawy, trzymane na koncie. Rzecz to klucz i numer z Look.O, np. 'pJ1' = puchówka.
-// Sklep w przyszłości: nową rzecz dopisz NA KOŃCU listy w Look.O (START zostaje), a po zapłacie wywołaj Szafa.add('pJ', 3)
+// SKLEP: rzeczy z CENA kupuje się za kasę z gry, reszta z zakresu START jest za darmo, a to, co dalej w Look.O, to nagrody za poziomy i misje.
+// Nowy ciuch do sklepu: dopisz NA KOŃCU listy w Look.O (START zostaje) i podaj cenę w CENA
 const Szafa = {
   START: { pG: 3, pC: 4, pJ: 3, pT: 8, pP: 5, pD: 4, pN: 1, pQ: 1, pX: 1 }, N: 4, m: [], z: [], get K() { return Object.keys(this.START); },
-  has(k, i) { return !(k in this.START) || i < this.START[k] || this.m.includes(k + i); },
+  CENA: { pC1: 200, pC2: 250, pG1: 150, pG2: 400, pT3: 300, pT4: 300, pT5: 400, pT6: 400, pT7: 300, pP3: 600, pP4: 500, pD2: 800, pD3: 700, pJ2: 1200, pJ1: 2500 },
+  has(k, i) { return !(k in this.START) || i < this.START[k] && !this.CENA[k + i] || this.m.includes(k + i); },
+  // kto grał przed sklepem, zatrzymuje to, co ma na sobie i w zapisanych zestawach (c = już przeliczone)
+  old(look) { if (this.c) return; this.c = 1; const L = this.K.map(k => look === undefined ? cfg[k] : Look.vet(look)[Look.K.indexOf(k)]), N = [L, ...this.z.filter(Boolean)].flatMap(q => this.K.map((k, j) => k + q[j])).filter(q => this.CENA[q]); this.m = [...new Set([...this.m, ...N])].sort(); this.save(); },
+  // przymierzanie tylko w menu: postać ma rzecz na sobie, ale nic się nie zapisuje
+  tr: '', look() { const a = Look.pack(); if (this.tr) a[Look.K.indexOf(this.tr.slice(0, 2))] = +this.tr.slice(2); return a; }, off() { if (!this.tr) return; this.tr = ''; Foot.redo(); },
+  buy(q) { const k = q.slice(0, 2), i = +q.slice(2); if (!this.CENA[q] || this.has(k, i) || !Gar.pay(this.CENA[q])) return false; this.tr = ''; cfg[k] = i; this.add(k, i); Foot.done(); this.draw(); return true; },
+  shop(p) {
+    const L = Object.keys(this.CENA).filter(q => !this.has(q.slice(0, 2), +q.slice(2))); const b = document.createElement('b'); b.className = 'pzh'; b.textContent = 'Sklep'; const s = document.createElement('small'); s.className = 'szi'; s.textContent = L.length ? `Masz ${zl(Story.cash)}. Dotknij „Przymierz”, żeby zobaczyć rzecz na sobie.` : 'Masz już wszystko ze sklepu.'; p.append(b, s);
+    for (const q of L) { const k = q.slice(0, 2), v = Look.O[k][1][+q.slice(2)], c = this.CENA[q], r = Lvl.row(p, Look.O[k][0] + ': ' + (Array.isArray(v) ? v[0] : v).toLowerCase(), Story.cash < c ? 'Brakuje ' + zl(c - Story.cash) : '', 'Kup za ' + zl(c), Story.cash < c, () => { if (this.buy(q)) UI.toast('Kupione i założone.', 2500); }), t = document.createElement('button'); t.type = 'button'; t.className = 'sec'; t.textContent = 'Przymierz'; t.setAttribute('aria-pressed', this.tr === q); t.onclick = () => { this.tr = this.tr === q ? '' : q; Foot.face = this.tr && Look.HEAD.includes(k) ? 1 : 0; Foot.redo(); this.draw(); }; r.lastChild.before(t); }
+  },
   add(k, i) { if (this.has(k, i) || !Look.O[k][1][i]) return false; this.m = [...this.m, k + i].sort(); this.save(); this.draw(); return true; },
   // nieznane rzeczy zostają na liście, bo mogły być kupione w nowszej wersji gry
-  clean(d) { const m = Array.isArray(d?.m) ? d.m : [], z = Array.isArray(d?.z) ? d.z : []; return { m: [...new Set(m.filter(q => typeof q === 'string' && /^p[A-Z]\d{1,3}$/.test(q)))].sort().slice(0, 400), z: Array.from({ length: this.N }, (_, i) => Array.isArray(z[i]) && z[i].length > 5 && z[i].length <= this.K.length && z[i].every(v => Number.isInteger(v) && v >= 0 && v < 1000) ? this.K.map((k, j) => z[i][j] ?? 0) : null) }; },
-  pack() { return { m: [...this.m], z: [...this.z] }; }, load() { Object.assign(this, this.clean(store('szafa' + Top.SUF))); this.fit(); }, save() { store('szafa' + Top.SUF, this.pack()); },
+  clean(d) { const m = Array.isArray(d?.m) ? d.m : [], z = Array.isArray(d?.z) ? d.z : []; return { m: [...new Set(m.filter(q => typeof q === 'string' && /^p[A-Z]\d{1,3}$/.test(q)))].sort().slice(0, 400), z: Array.from({ length: this.N }, (_, i) => Array.isArray(z[i]) && z[i].length > 5 && z[i].length <= this.K.length && z[i].every(v => Number.isInteger(v) && v >= 0 && v < 1000) ? this.K.map((k, j) => z[i][j] ?? 0) : null), ...(d?.c ? { c: 1 } : {}) }; },
+  pack() { return { m: [...this.m], z: [...this.z], ...(this.c ? { c: 1 } : {}) }; }, load(look) { this.c = 0; this.tr = ''; Object.assign(this, this.clean(store('szafa' + Top.SUF))); this.old(look); this.fit(); }, save() { store('szafa' + Top.SUF, this.pack()); },
   // dwa urządzenia: ubrania się sumują, a w każdym zestawie wygrywa ten zmieniony tutaj
-  mix(b, m, s) { [b, m, s] = [b, m, s].map(q => this.clean(q)); return this.clean({ m: [...m.m, ...s.m], z: m.z.map((q, i) => JSON.stringify(q) !== JSON.stringify(b.z[i]) ? q : s.z[i]) }); },
+  mix(b, m, s) { [b, m, s] = [b, m, s].map(q => this.clean(q)); return this.clean({ m: [...m.m, ...s.m], z: m.z.map((q, i) => JSON.stringify(q) !== JSON.stringify(b.z[i]) ? q : s.z[i]), c: m.c && s.c }); },
   // zdejmuje to, czego nie ma w szafie, np. po wylogowaniu
   fit() { let c = false; this.K.forEach(k => { if (!this.has(k, cfg[k])) { cfg[k] = Look.DEF[Look.K.indexOf(k)]; c = true; } }); return c; },
-  wear(i) { const q = this.z[i]; if (!q) return; this.K.forEach((k, j) => { if (Look.O[k][1][q[j]] && this.has(k, q[j])) cfg[k] = q[j]; }); Foot.face = 0; Foot.done(); this.draw(); },
+  wear(i) { const q = this.z[i]; if (!q) return; this.tr = ''; this.K.forEach((k, j) => { if (Look.O[k][1][q[j]] && this.has(k, q[j])) cfg[k] = q[j]; }); Foot.face = 0; Foot.done(); this.draw(); },
   put(i) { this.z = this.z.map((q, j) => j === i ? this.K.map(k => cfg[k]) : q); this.save(); this.draw(); },
   draw() { const p = $('t4'), y = p.scrollTop; Foot.menu(p); p.scrollTop = y; },
   menu(p) {
@@ -102,7 +113,7 @@ Actor.P.vape = [.05, .08, .15, 1.06, 0, 1.95, -.04, -.06]; // dłoń przy ustach
 const Foot = {
   on: false, x: 0, z: 0, yaw: 0, v: 0, cy: 0, down: 0, vx: 0, vz: 0, hi: 0, tab: false, face: 0, zf: 0, R: .27, WALK: 1.7, RUN: 5.4, a: null,
   init() { Szafa.load(); Look.set(cfg.pH === undefined ? null : Look.pack()); Szafa.fit(); this.redo(); },
-  redo() { const v = this.a && this.a.g.visible; Look.drop(this.a); this.a = Look.make(Look.pack()); this.a.g.visible = !!v; this.at0 = null; },
+  redo() { const v = this.a && this.a.g.visible; Look.drop(this.a); this.a = Look.make(Szafa.look()); this.a.g.visible = !!v; this.at0 = null; },
   // punkt gracza na mapce i dla cieni: pieszy albo auto
   get at() { return this.on ? this : me; },
   // miejsce obok auta: od strony kierowcy, potem pasażera, z tyłu, z przodu
@@ -127,7 +138,7 @@ const Foot = {
   },
   // co klatkę, po policzeniu aut
   tick(dt) {
-    const A = this.a, d = $('tb-door'); if (!A || Story.cut?.p.A.ja === A) return; /* gra w scence */ if (this.on && !Gar.none && Math.hypot(me.x - this.car[0], me.z - this.car[1]) > 7) this.off(); if (!this.on) { if (!this.pre()) A.hide(); if (this.pre()) this.show(dt); return; } this.car = [me.x, me.z]; if (this.pre()) { this.at0 ||= [this.x, this.z, this.yaw]; this.show(dt); return; }
+    if (Szafa.tr && !this.pre()) Szafa.off(); const A = this.a, d = $('tb-door'); if (!A || Story.cut?.p.A.ja === A) return; /* gra w scence */ if (this.on && !Gar.none && Math.hypot(me.x - this.car[0], me.z - this.car[1]) > 7) this.off(); if (!this.on) { if (!this.pre()) A.hide(); if (this.pre()) this.show(dt); return; } this.car = [me.x, me.z]; if (this.pre()) { this.at0 ||= [this.x, this.z, this.yaw]; this.show(dt); return; }
     let mx = 0, my = 0; if (playing && !UI.typing) { my = (acts.gas || down.ArrowUp ? 1 : 0) - (acts.brake || down.ArrowDown ? 1 : 0); mx = (acts.right || down.ArrowRight ? 1 : 0) - (acts.left || down.ArrowLeft ? 1 : 0); }
     let run = this.shift && playing; if (TOUCH && playing && (Touch.sx || Touch.sy)) { mx = Touch.sx; my = -Touch.sy; run = Math.hypot(mx, my) > .92; } if (TOUCH && playing && (acts.run || acts.walk)) { /* bez kierownicy pod kciukiem: prosto przed siebie */ if (Math.hypot(mx, my) < .15) { mx = 0; my = 1; } run = !!acts.run; } const g = playing && [...(navigator.getGamepads?.() || [])].find(q => q && q.connected); if (g) { const ax = g.axes[0] || 0, ay = g.axes[1] || 0; if (Math.hypot(ax, ay) > .18) { mx = ax; my = -ay; run = (g.buttons[7]?.value || 0) > .3 || (g.buttons[0]?.value || 0) > .5; } const rx = g.axes[2] || 0; if (Math.abs(rx) > .15) { mouse.yaw = -rx * 2.6 * dt; mouse.idle = 0; } }
     if (!acts.vape) this.vlk = 0; if (acts.vape && playing && !this.vlk && !Epet.f && !(A.w && A.w.in)) { this.vlk = 1; Epet.dry(); } const vap = acts.vape && playing && !UI.typing && !this.vlk && !(this.down > 0); if (vap) run = false;
@@ -179,10 +190,10 @@ const Foot = {
   },
   // ---------- zakładka w menu
   menu(p) {
-    p.replaceChildren(); { const d = document.createElement('div'); d.className = 'opt'; for (const [v, t] of [['', 'Wygląd'], ['szafa', 'Szafa'], ['poziom', 'Poziom']]) { const q = document.createElement('button'); q.type = 'button'; q.textContent = t; q.setAttribute('aria-pressed', (this.sz || '') === v); q.onclick = () => { this.sz = v; this.face = 0; this.menu(p); p.scrollTop = 0; }; d.append(q); } p.append(d); }
+    p.replaceChildren(); { const d = document.createElement('div'); d.className = 'opt'; for (const [v, t] of [['', 'Wygląd'], ['szafa', 'Szafa'], ['poziom', 'Poziom']]) { const q = document.createElement('button'); q.type = 'button'; q.textContent = t; q.setAttribute('aria-pressed', (this.sz || '') === v); q.onclick = () => { Szafa.off(); this.sz = v; this.face = 0; this.menu(p); p.scrollTop = 0; }; d.append(q); } p.append(d); }
     if (this.sz === 'poziom') { Lvl.menu(p); return; }
     if (this.sz) Szafa.menu(p); else { const b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.textContent = 'Losuj postać'; b.onclick = () => { Look.dice(); this.done(); const y = p.scrollTop; this.menu(p); p.scrollTop = y; }; p.append(b); }
-    for (const k of Look.K) { if (k in Szafa.START !== !!this.sz) continue; const [t, l, c] = Look.O[k]; UI.opt(p, t, k, l.map((v, i) => Array.isArray(v) ? [i, v[0], v[1]] : [i, v]).filter(q => Szafa.has(k, q[0])), c || '', () => { this.face = Look.HEAD.includes(k) ? 1 : 0; this.done(); if (this.sz) Szafa.draw(); }); }
+    for (const k of Look.K) { if (k in Szafa.START !== !!this.sz) continue; const [t, l, c] = Look.O[k]; UI.opt(p, t, k, l.map((v, i) => Array.isArray(v) ? [i, v[0], v[1]] : [i, v]).filter(q => Szafa.has(k, q[0])), c || '', () => { Szafa.tr = ''; this.face = Look.HEAD.includes(k) ? 1 : 0; this.done(); if (this.sz) Szafa.draw(); }); } if (this.sz) Szafa.shop(p);
   },
   done() { save(); this.redo(); clearTimeout(this.nt); if (Net.live) this.nt = setTimeout(() => Net.live && Net.send({ t: 'cfg', c: pubCfg() }), 800); }
 };
