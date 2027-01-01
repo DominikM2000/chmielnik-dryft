@@ -47,6 +47,8 @@ node tests/wyzwania.mjs        # dzienne wyzwania: zestaw z daty, postęp, nagro
 node tests/pan.mjs             # WKURW PANA B.: BMW na 60 s, ranking dnia, tytuł, nagrody (też z: touch)
 node tests/start.mjs           # wejście do jazdy bez przycięcia: dźwięk silnika liczy osobny wątek (też z: touch)
 node tests/teren.mjs           # teren liczony w osobnym wątku: identyczny, bez dziur w czasie jazdy (też z: touch)
+node tests/sklep.mjs           # sklep z ciuchami, powtarzanie misji, dotknięcie auta, zmiana pory (też z: touch)
+node tests/pojedynek.mjs       # pojedynek driftowy dwóch graczy i trasy rekordów na lokalnym serwerze (też z: touch)
 node tests/konto.mjs           # konta: zakładanie, logowanie, dwa urządzenia (też z: touch)
 node tests/measure-join.mjs 5  # czas dołączania przez prawdziwe publiczne serwery
 ```
