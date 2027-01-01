@@ -7,6 +7,7 @@ Branch `agent/sebastian/akceptacja-kont`, on top of the unreleased v61 (`2889c18
 - Server refuses `stan`, `zapisz` and ranking entries from a waiting account or device. Sessions are tied to one device.
 - At most 2 devices per account (`MAXDEV`, admins without a limit). When an account is full, the admin picks the device to remove (`akceptuj` with `zamiast`). A phone browser and the home-screen app on iPhone keep separate storage, so they count as two.
 - One place at a time: `gram` with `start` takes over `konta.gra`; the other device learns it within about 10 s and pauses (`Konto.pauza`). No network never stops the game.
+- Reports switched off: `urzadzenia.nolog` keeps only the time of switching off per device; the admin list shows who and since when. The text next to the switch says so.
 - Network: only a per-account hash of the IP address is stored. A changed network never blocks (mobile networks change it all the time). Two devices of one account active within 3 minutes from different networks raise a warning for the admin.
 - Limit: the game itself is a static page with peer-to-peer rooms, so the "no account, no driving" rule lives in the client. Saves, money and rankings are protected by the server.
 - `OTWARTE=1` in the worker settings switches approval off (emergency, tests).

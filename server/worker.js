@@ -24,13 +24,14 @@ const devOf = v => { if (!/^[0-9a-f]{12}$/.test(String(v || ''))) throw new Err(
 // Telefon na LTE dostaje co chwilę inny adres, dlatego inna sieć niczego nie blokuje: konta pilnuje akceptacja urządzeń, a sieć jest podpowiedzią dla admina
 const netOf = async (salt, ip) => (await sha(salt + '|siec|' + (ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip))).slice(0, 12);
 const RAZEM = 18e4, MAXDEV = 2, ILE = '(SELECT COUNT(*) FROM urzadzenia w WHERE w.mail = ?1 AND w.ok = 1)'; // konto gracza ma najwyżej tyle urządzeń; konto admina bez limitu
+// nolog = od kiedy na tym urządzeniu raporty są wyłączone (0 = włączone). Sam fakt, bez żadnych danych z raportu
 // Urządzenie na koncie: pierwsze wchodzi samo, każde następne czeka na admina. Admin wchodzi z każdego. Zwraca, na co czeka gracz: '' | 'konto' | 'telefon'
 async function device(db, k, q, ip, now) {
   const dev = devOf(q.dev), net = await netOf(k.salt, ip), opis = String(q.opis || '').replace(/[<>&"'`]/g, '').slice(0, 40), zna = await db.prepare('SELECT ok, t, siec FROM urzadzenia WHERE mail = ?1 AND dev = ?2').bind(k.mail, dev).first();
   if (!zna) await limit(db, 'dev|' + k.mail, 10, now);
   // dwa urządzenia tego samego konta grają w tej samej chwili z dwóch różnych sieci: prawie na pewno to dwie osoby. Liczy raz na przerwę w grze, nie przy każdym zapisie
   const obok = await db.prepare("SELECT dev FROM urzadzenia WHERE mail = ?1 AND dev <> ?2 AND ok = 1 AND t > ?3 AND siec <> ?4").bind(k.mail, dev, now - RAZEM, net).first(), nowa = obok && (!zna || zna.t < now - RAZEM) ? 1 : 0;
-  const r = await db.prepare('INSERT INTO urzadzenia (mail, dev, ok, opis, od, t, siec) SELECT ?1, ?2, CASE WHEN ?3 = 1 OR NOT EXISTS (SELECT 1 FROM urzadzenia WHERE mail = ?1) THEN 1 ELSE 0 END, ?4, ?5, ?5, ?6 WHERE true ON CONFLICT (mail, dev) DO UPDATE SET t = ?5, siec = ?6, opis = CASE WHEN ?4 = \'\' THEN opis ELSE ?4 END, ok = MAX(ok, ?3), razem = razem + ?7 RETURNING ok').bind(k.mail, dev, k.admin || q.wolne ? 1 : 0, opis, now, net, nowa).first();
+  const r = await db.prepare('INSERT INTO urzadzenia (mail, dev, ok, opis, od, t, siec, nolog) SELECT ?1, ?2, CASE WHEN ?3 = 1 OR NOT EXISTS (SELECT 1 FROM urzadzenia WHERE mail = ?1) THEN 1 ELSE 0 END, ?4, ?5, ?5, ?6, CASE WHEN ?8 = 1 THEN ?5 ELSE 0 END WHERE true ON CONFLICT (mail, dev) DO UPDATE SET t = ?5, siec = ?6, opis = CASE WHEN ?4 = \'\' THEN opis ELSE ?4 END, ok = MAX(ok, ?3), razem = razem + ?7, nolog = CASE WHEN ?8 = 1 THEN CASE WHEN nolog > 0 THEN nolog ELSE ?5 END WHEN ?8 = 0 THEN 0 ELSE nolog END RETURNING ok').bind(k.mail, dev, k.admin || q.wolne ? 1 : 0, opis, now, net, nowa, q.nolog === 1 ? 1 : q.nolog === 0 ? 0 : -1).first();
   return q.wolne ? '' : !k.ok ? 'konto' : r.ok ? '' : 'telefon';
 }
 async function who(db, tok, now) { const r = typeof tok === 'string' && await db.prepare('SELECT k.mail, k.data, k.rev, k.pid, k.admin, k.salt, k.ok, s.dev FROM sesje s JOIN konta k ON k.mail = s.mail WHERE s.tok = ?1 AND s.koniec > ?2').bind(await sha(tok), now).first(); if (!r) throw new Err('sesja', 401); return r; }
@@ -69,7 +70,8 @@ const OPS = {
     const ma = await A("SELECT u.mail, u.dev, u.opis, u.t FROM urzadzenia u WHERE u.ok = 1 AND EXISTS (SELECT 1 FROM urzadzenia w WHERE w.mail = u.mail AND w.ok = 0) ORDER BY u.t");
     return { max: MAXDEV, ma, konta: await A(`SELECT k.mail, ${nick}, k.od, COALESCE((SELECT opis FROM urzadzenia u WHERE u.mail = k.mail ORDER BY u.od LIMIT 1), '') AS opis FROM konta k WHERE k.ok = 0 ORDER BY k.od LIMIT 30`),
       telefony: await A(`SELECT u.mail, ${nick}, u.dev, u.opis, u.od, EXISTS (SELECT 1 FROM urzadzenia w WHERE w.mail = u.mail AND w.ok = 1 AND w.siec = u.siec) AS znana FROM urzadzenia u JOIN konta k ON k.mail = u.mail WHERE k.ok = 1 AND u.ok = 0 ORDER BY u.od LIMIT 30`),
-      razem: await A(`SELECT u.mail, ${nick}, SUM(u.razem) AS n FROM urzadzenia u JOIN konta k ON k.mail = u.mail GROUP BY u.mail HAVING n > 0 ORDER BY n DESC LIMIT 10`) };
+      razem: await A(`SELECT u.mail, ${nick}, SUM(u.razem) AS n FROM urzadzenia u JOIN konta k ON k.mail = u.mail GROUP BY u.mail HAVING n > 0 ORDER BY n DESC LIMIT 10`),
+      cisza: await A(`SELECT u.mail, ${nick}, u.opis, u.nolog AS od FROM urzadzenia u JOIN konta k ON k.mail = u.mail WHERE u.ok = 1 AND u.nolog > 0 ORDER BY u.nolog DESC LIMIT 30`) };
   },
   // zgoda albo odmowa. Odmowa kasuje tylko konto, które nigdy nie miało zgody; przy urządzeniu znika samo urządzenie i jego sesje
   async akceptuj(db, q, ip, now) {

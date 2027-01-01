@@ -1,6 +1,6 @@
 // LOGI URZĄDZEŃ: raz na minutę gry krótki raport techniczny na serwer kont, żeby było widać, na czym gra tnie i co się psuje.
 // Nick, urządzenie, klatki z miejscem na mapie, zacięcia, ustawienia, ładowanie i błędy; e-mail dopisuje serwer z zalogowanego konta. Nigdy: hasło, kod
-// pokoju, czat, głos. Gracz widzi o tym komunikat przy pierwszym uruchomieniu i może to wyłączyć w menu (cfg.nolog)
+// pokoju, czat, głos. O wyłączeniu admin dowiaduje się z listy w menu (konto.js, admin.js): kto i od kiedy, nic więcej.  Gracz widzi o tym komunikat przy pierwszym uruchomieniu i może to wyłączyć w menu (cfg.nolog)
 const Logi = {
   v: +(document.currentScript?.src.split('v=')[1]) || 0, id: '', t: 0, n: 0, slow: 0, bad: 0, sec: 0, L: [], Z: [], C: null, err: [], EV: 60, MAXE: 6,
   // błędy łapane od razu, także te sprzed startu gry
