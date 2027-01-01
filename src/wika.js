@@ -28,7 +28,7 @@ const Race = {
   stop() { const r = this.run; if (!r) return null; this.run = null; r.u.own = null; r.u.m.root.visible = r.u.tag.visible = false; r.u.buf = []; Story.cars = []; this.gate.visible = false; this.box.hidden = true; Gps.path = null; Story.gt = 9; return r; },
   end(win, why) { const r = this.stop(); if (r) r.done(win, why, r); },
   // gracz jest daleko z przodu: rywal ciśnie, daleko z tyłu: odpuszcza
-  pace: gap => clamp(.94 - gap * .0045, .7, 1.06),
+  pace: gap => clamp(.77 - gap * .005, .56, .92),
   tick(dt) {
     const r = this.run, { u, t } = r, o = u.own; if (!playing) return; if (Foot.on) { this.end(false, 'Wysiadłeś, więc wyścig przepadł.'); return; } if (me.wreck) { this.end(false, 'Auto rozbite, więc wyścig przepadł.'); return; }
     if (!r.go) { const n = Math.ceil(r.c); r.c -= dt; if (r.c <= 0) { r.go = true; if (Snd.ac) Snd.gong(); } else if (Math.ceil(r.c) < n && Snd.ac) Snd.thud(1); }
