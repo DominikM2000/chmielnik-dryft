@@ -1,7 +1,7 @@
 // POZIOM KONTA: doświadczenie (XP) tylko rośnie, kasa jest do wydawania. Poziom daje kasę, ubrania, tytuł i punkty umiejętności oraz odblokowuje auta.
 // Koledzy dostają tylko numer poziomu; umiejętności liczą się wyłącznie u mnie. Auta mają osobne poziomy w garaz.js
 const Lvl = {
-  MAX: 20, XP: { ucieczka: 150, szklo: 200, jaranie: 40, misja: 500 }, PTS: 100, MAXD: 100, TEAM: 1.25,
+  MAX: 20, XP: { ucieczka: 150, szklo: 200, jaranie: 40, misja: 500 }, PTS: 100, LONG: 10000, FAR: 1000, MAXD: 500, TEAM: 1.25, // XP za drift: 1 za PTS punktów do progu LONG, dalej 1 za FAR
   need(l) { l--; return 250 * l + 75 * l * (l + 1); }, // razem XP na poziom l: 400, 950, 1650 ... 33 250
   x: 0, r: 1, u: [0, 0, 0, 0], last: 0, at: 0, due: 0, WAIT: 5000,
   TYT: [[5, 'Upalacz'], [10, 'Postrach Chmielnika'], [15, 'Legenda gminy'], [20, 'Szejk Chmielnicki']], tyt(l) { let t = ''; for (const [n, s] of this.TYT) if (l >= n) t = s; return t; },
@@ -21,7 +21,7 @@ const Lvl = {
   cash(n) { return Math.round(n * (1 + this.um(2))); }, // paczki i wyzwania
   // ---------- zdobywanie
   init() { const b = this.box = document.createElement('div'); b.id = 'poz'; b.innerHTML = '<b></b><i><u></u></i><span></span>'; $('purse').append(b); this.load(); Gar.load(OLDIE); Gar.build(); },
-  gain(n) { if (!(n > 0)) return; if (Net.live && others.size) n *= this.TEAM; this.x = Math.round((this.x + n) * 100) / 100; this.save(); this.pop(n); Gar.gain(n); }, drift(q) { this.gain(Math.min(q / this.PTS, this.MAXD)); },
+  gain(n) { if (!(n > 0)) return; if (Net.live && others.size) n *= this.TEAM; this.x = Math.round((this.x + n) * 100) / 100; this.save(); this.pop(n); Gar.gain(n); }, drift(q) { this.gain(Math.min(Math.min(q, this.LONG) / this.PTS + Math.max(q - this.LONG, 0) / this.FAR, this.MAXD)); },
   pop(n) { if (n < 1) return; const e = this.box.lastChild; e.textContent = '+' + Math.round(n) + ' XP'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
   // co pół sekundy: nowy poziom, nagrody i pasek
   tick(dt) { if ((this.at += dt) < .5 || Story.cut) return; this.at = 0; const l = this.lvl; if (l !== this.last) { this.last = l; this.draw(); if (Net.live) Net.send({ t: 'cfg', c: pubCfg() }); } this.prizes(l); this.bar(l); },
@@ -35,7 +35,7 @@ const Lvl = {
   row(p, name, txt, btn, off, f) { const mk = (t, q, o) => { const e = Object.assign(document.createElement(t), o); q.append(e); return e; }, r = mk('div', p, { className: 'pzr' }), d = mk('div', r, {}); mk('b', d, { textContent: name }); mk('small', d, { textContent: txt }); if (btn) { const b = mk('button', r, { type: 'button', className: 'sec', textContent: btn, disabled: off }); b.setAttribute('aria-label', name + ': ' + btn); b.onclick = f; } return r; },
   menu(p) {
     Chal.menu(p);
-    const l = this.lvl, x = Math.floor(this.all), P = v => Math.round(v * 100), sm = t => { const e = document.createElement('small'); e.className = 'szi'; e.textContent = t; p.append(e); }, h = t => { const e = document.createElement('b'); e.className = 'pzh'; e.textContent = t; p.append(e); }; h(`Poziom ${l}` + (this.tyt(l) ? ', ' + this.tyt(l) : '')); sm(l < this.MAX ? `${x.toLocaleString('pl')} z ${this.need(l + 1).toLocaleString('pl')} XP do poziomu ${l + 1}. ` : `${x.toLocaleString('pl')} XP, wyżej się nie da. `); sm(`XP dostajesz za drift (1 za ${this.PTS} pkt, najwyżej ${this.MAXD} za jeden), zgubienie policji (${this.XP.ucieczka}), paczkę (${this.XP.szklo}), kurs z wiaty (${this.XP.jaranie}) i misję (${this.XP.misja}). Z kolegami w pokoju o 25% więcej, poza misjami.`);
+    const l = this.lvl, x = Math.floor(this.all), P = v => Math.round(v * 100), sm = t => { const e = document.createElement('small'); e.className = 'szi'; e.textContent = t; p.append(e); }, h = t => { const e = document.createElement('b'); e.className = 'pzh'; e.textContent = t; p.append(e); }; h(`Poziom ${l}` + (this.tyt(l) ? ', ' + this.tyt(l) : '')); sm(l < this.MAX ? `${x.toLocaleString('pl')} z ${this.need(l + 1).toLocaleString('pl')} XP do poziomu ${l + 1}. ` : `${x.toLocaleString('pl')} XP, wyżej się nie da. `); sm(`XP dostajesz za drift (1 za ${this.PTS} pkt, powyżej ${this.LONG.toLocaleString('pl')} pkt 1 za ${this.FAR.toLocaleString('pl')}, najwyżej ${this.MAXD} za jeden), zgubienie policji (${this.XP.ucieczka}), paczkę (${this.XP.szklo}), kurs z wiaty (${this.XP.jaranie}) i misję (${this.XP.misja}). Z kolegami w pokoju o 25% więcej, poza misjami.`);
     h('Umiejętności'); sm('Punkty do rozdania: ' + this.free); this.UM.forEach(([n, f, k], i) => this.row(p, `${n} ${this.u[i]}/5`, this.u[i] ? 'Teraz ' + f(P(this.um(i))) : 'Jeden punkt: ' + f(P(k)), this.u[i] < 5 ? 'Dodaj' : '', this.free < 1, () => this.learn(i)));
     h('Nagrody za poziomy'); const R = {}; for (const [n, , t] of this.UB) (R[n] ||= []).push(t); for (const [n, t] of this.TYT) (R[n] ||= []).push('Tytuł „' + t + '”'); for (const a in Gar.AUTA) if (Gar.AUTA[a][0] > 1) (R[Gar.AUTA[a][0]] ||= []).push('Do kupienia: ' + CARS[a].name); for (let n = 2; n <= this.MAX; n++) this.row(p, 'Poziom ' + n, [zl(200 * n), ...(R[n] || [])].join(', '), '').classList.toggle('ok', n <= l);
   }

@@ -4,7 +4,7 @@
 const Pan = {
   // boisko [x od, z od, x do, z do], środek z oponami, kółko startu, kierunek startu
   A: [-1728, -934, -1665, -834], MID: [-1696, -885], AT: [-1684, -853], YAW: Math.PI / 2, R: 3.4, ISLE: 2.6, TIME: 60, CD: 3, OUT: 3,
-  LV: [0, 4000, 15000, 40000], PAY: [5000, 2500, 1000], TITLE: 'POSTRACH PANA B.', BMW: { car: 'e46', eng: 's54', paint: 'titan', rims: 'org', gruz: 1, plate: 'PAN B', diff: 'weld', tyre: 'win', angle: 55 },
+  LV: [0, 10000, 35000, 80000], PAY: [5000, 2500, 1000], TITLE: 'POSTRACH PANA B.', BMW: { car: 'e46', eng: 's54', paint: 'titan', rims: 'org', gruz: 1, plate: 'PAN B', diff: 'weld', tyre: 'win', angle: 55 },
   // trzeci tekst jest Sebastiana
   SAY: ['Co to za hałasy?', 'Ej, gówniarze! Wypierdalać mi z boiska!', 'Kurwa, wam nogi z dupy pourywam! Daruję tylko temu, kto najmocniej przepali tę kurwę!', 'TRZYMAJCIE MNIE, BO ZARAZ WYJDĘ!'], POSE: ['stand', 'finger', 'yell', 'yell'],
   run: null, top: [], day: '', me: 0, boss: false, lvl: 0, near: 0, at: 0,
