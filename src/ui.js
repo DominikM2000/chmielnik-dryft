@@ -82,4 +82,4 @@ const UI = {
     }
   }
 };
-boot().catch(e => { console.error(e); $('ltxt').textContent = 'Nie udało się uruchomić gry: ' + e.message; });
+boot().catch(e => { console.error(e); if (Lost.on) return; Lost.show('Nie udało się uruchomić gry. Zamknij inne karty i aplikacje, a potem wciśnij przycisk.'); $('ltxt').textContent = 'Nie udało się uruchomić gry: ' + e.message; });

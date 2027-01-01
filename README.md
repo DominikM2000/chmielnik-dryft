@@ -36,6 +36,7 @@ node tests/garaz.mjs           # nowa gra pieszo, pierwsze auto, BUŁEK GARAGE, 
 node tests/poradnik.mjs        # poradnik dla nowych: wszystkie kroki po kolei (też z: touch)
 node tests/ognisko.mjs         # misja Ognisko: scenki, trzymanie gazu, koszula do szafy (też z: touch)
 node tests/misje2.mjs         # misje Szurka i TRZEPANIE: kolejność, teksty, klikanie, nagrody (też z: touch)
+node tests/karta.mjs          # odebrana karta graficzna: komunikat, powrót w to samo miejsce, bez pętli (też z: touch)
 node tests/wika.mjs           # misja „Kot Szurki”: teksty, wyścig, przegrana, wygrana, wypłata (też z: touch)
 node tests/logi.mjs            # raporty techniczne urządzeń: co wysyłają, czego nie, wyłącznik (też z: touch)
 node tests/klatki.mjs          # telefon: automat trzymający 60 klatek, na udawanych pomiarach

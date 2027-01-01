@@ -5,7 +5,7 @@ Static site on GitHub Pages: plain JavaScript and three.js, no bundler, no packa
 ## Files
 | File | Role |
 |---|---|
-| `src/main.js` | boot, main loop, input, cameras, effects, remote players, drift score |
+| `src/main.js` | boot, main loop, `Lost` (graphics context taken away: message and reload), input, cameras, effects, remote players, drift score |
 | `src/physics.js` | car, engine and tyre data, vehicle physics, collisions, damage, tow rope forces |
 | `src/net.js` | MQTT client, rooms, message routing, leaderboard, connection log |
 | `src/voice.js` | push-to-talk and open-mic voice |
