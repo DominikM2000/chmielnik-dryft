@@ -67,6 +67,6 @@ MISJE.push({
         { ...W, far: 18, t: 4.6, cam: [rc(2.2, 1.9, 1.6), rc(1.2, 2.3, 2)], look: rc(7, 1.2, -.6), fov: 56, do: s => { trzepie(s, 'lysy'); trzepie(s, 'daniel'); s.A.ja.a.hide(); } }
       ];
     },
-    off() { for (const k of ['lysy', 'daniel']) { const a = this.A[k]; a.post = a.old; a.body.rotation.y = a.J.r.a.rotation.x = a.J.l.a.rotation.x = 0; a.y0 = undefined; a.face.sm = 0; } for (const k in this.T) { this.T[k].on = 0; this.T[k].t.visible = this.T[k].d.visible = false; } if (this.ja) this.ja.J.r.h.remove(this.v1); delete this.A.ja; this.room.visible = this.v1.visible = this.v2.visible = false; this.dym = null; }
+    off() { for (const k of ['lysy', 'daniel']) { const a = this.A[k]; a.post = a.old; a.body.rotation.y = a.J.r.a.rotation.x = a.J.l.a.rotation.x = 0; a.y0 = undefined; a.face.sm = 0; } for (const k in this.T) { this.T[k].on = 0; this.T[k].t.visible = this.T[k].d.visible = false; } if (this.ja) { this.ja.J.r.h.remove(this.v1); this.ja.y0 = undefined; /* wraca z podłogi hali na ziemię */ } delete this.A.ja; this.room.visible = this.v1.visible = this.v2.visible = false; this.dym = null; }
   }]
 });

@@ -5,9 +5,20 @@ const Cop = {
   SEE: 140, LOST: 14, FAR: 1000, FINE: [500, 3], CAUGHT: [1500, 5], units: [], pol: { m: 0, k: 0, z: 0, p: 0, r: 0, l: 0, w: 0 },
   // punkty karne: co KMAX wchodzi kolejny stopień cwela (jedna duża litera więcej, cały drukowany jest różowy), a licznik idzie od zera. Ucieczki: po 25, 30 i 40 wchodzi kolejna ranga i licznik też wraca do zera
   KMAX: 25, UP: [25, 30, 40], RANG: ['', 'szybki', 'boluś', 'przechuj'], CW: ['', 'cwel', 'Cwel', 'CWel', 'CWEl', 'CWEL'], PINK: '#ff62b8', cd: 0, dr: 0, px: 0, pz: 0, sendT: 0,
+  // ---------- mandaty, punkty karne i rangi: na urządzeniu, a po zalogowaniu także na koncie
+  clean(s) { const p = {}; for (const k in this.pol) p[k] = clamp(Math.round(+(s || {})[k]) || 0, 0, 1e7); if (!p.w) { p.w = 1; p.p = Math.min(24, Math.floor(p.p / 10)); } /* dawniej jedna ucieczka dawała 10–50 pkt */ if (p.k >= this.KMAX) p.k = 0; p.r = Math.min(p.r, 5); p.l = p.r ? 0 : Math.min(p.l, 3); return p; },
+  load() { Object.assign(this.pol, this.clean(store('pol'))); },
+  setPol(s) { const p = this.pol, was = p.r + '.' + p.l; Object.assign(p, this.clean(s)); this.save(); if (Net.live && was !== p.r + '.' + p.l) Net.send({ t: 'cfg', c: pubCfg() }); },
+  // dwa urządzenia: b = ostatni wspólny stan, m = tutaj, s = na serwerze. Mandaty się sumują, a rangę daje urządzenie, które ją zmieniło
+  mix(b, m, s) {
+    if (!s || !m) return m || s; const J = JSON.stringify; m = this.clean(m); s = this.clean(s); const old = b; b = this.clean(b); if (old && J(m) === J(b)) return s; if (old && J(s) === J(b)) return m;
+    const sum = k => Math.max(0, s[k] + m[k] - b[k]), rk = q => q.r + '.' + q.l, all = q => q.r * this.KMAX + q.k + q.p + this.UP.slice(0, q.l).reduce((a, n) => a + n, 0); let o;
+    if (old && rk(m) === rk(b) && rk(s) === rk(b)) o = { ...s, k: Math.min(sum('k'), this.KMAX - 1), p: s.r || s.l < 3 ? Math.min(sum('p'), (s.r ? this.UP[0] : this.UP[s.l]) - 1) : sum('p') };
+    else o = old ? rk(s) !== rk(b) ? s : m : all(m) > all(s) ? m : s; /* bez wspólnego stanu: to, na którym więcej się działo */
+    return { ...o, m: sum('m'), z: sum('z') };
+  },
   init() {
-    const s = store('pol') || {}; for (const k in this.pol) this.pol[k] = clamp(Math.round(+s[k]) || 0, 0, 1e7);
-    { const p = this.pol; if (!p.w) { p.w = 1; p.p = Math.min(24, Math.floor(p.p / 10)); } /* dawniej jedna ucieczka dawała 10–50 pkt */ if (p.k >= this.KMAX) p.k = 0; p.r = Math.min(p.r, 5); p.l = p.r ? 0 : Math.min(p.l, 3); }
+    this.load();
     const c = { nick: 'Policja', car: 'f34', eng: 'n54', diff: 'weld', tyre: 'win', paint: 'titan', rims: 'org', gruz: 0, plate: 'HPD 997' };
     const paths = this.SEED.map(s => this.loop(this.tour(s))); this.path = paths[0]; this.lap = Math.max(...paths.map(P => P.A[P.n])); this.units = this.UNITS.map((kind, i) => { const D = CopCar.SP[kind], u = { i, cfg: c, kind, len: D.len, car: this.mkCar(c, D.geo), buf: [], own: null, net: 0, off: 0, sh: 0, path: paths[i] }; u.car.place(...this.at(u, Date.now()).slice(0, 2), 0); u.car.sinfo = [{}, {}, {}, {}]; u.m = CopCar.build(kind, c, tex); u.m.root.visible = false; scene.add(u.m.root); u.tag = this.label(); scene.add(u.tag); return u; });
     const b = this.box = document.createElement('div'); b.id = 'cop'; b.hidden = true; b.innerHTML = '<b>Policja</b><p></p><div><button type="button" id="copy"></button><button type="button" id="copn"></button></div>'; $('hud').append(b);

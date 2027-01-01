@@ -1,4 +1,4 @@
-// KONTO: e-mail i hasło (mogą być zmyślone), a na nim kasa, misje, rekord, paliwo i paczki. Bez konta gra się jak dotąd, wyniki zostają na urządzeniu.
+// KONTO: e-mail i hasło (mogą być zmyślone), a na nim kasa, misje, rekord, paliwo, paczki, mandaty i rangi. Bez konta gra się jak dotąd, wyniki zostają na urządzeniu.
 // Gra zawsze czyta i zapisuje localStorage; konto tylko dosyła zmiany na serwer i dolicza to, co wpadło na innym urządzeniu
 const Konto = {
   // adres serwera; pusty = menu nie wspomina o kontach. Lokalnie i w testach adres z gruz.api
@@ -11,17 +11,17 @@ const Konto = {
   },
   keep() { store('konto', { mail: this.mail, tok: this.tok, rev: this.rev, base: this.base, sent: this.sent, admin: this.admin }); },
   // ---------- postęp gracza
-  now() { return { uid: Top.uid, nick: cfg.nick || '', look: Look.pack(), szafa: Szafa.pack(), poz: Lvl.pack(), gar: Gar.pack(), best: score.best, kasa: Story.cash, st: { ...Story.st }, waha: { f: Math.round(Fuel.f * 1000) / 1000, u: Fuel.used }, paka: { d: Paka.day, n: Paka.n, j: Paka.job }, wyz: Chal.pack() }; },
-  fresh() { return { uid: '', nick: '', best: 0, kasa: 0, st: {}, waha: null, paka: null, wyz: null }; },
+  now() { return { uid: Top.uid, nick: cfg.nick || '', look: Look.pack(), szafa: Szafa.pack(), poz: Lvl.pack(), gar: Gar.pack(), best: score.best, kasa: Story.cash, st: { ...Story.st }, waha: { f: Math.round(Fuel.f * 1000) / 1000, u: Fuel.used }, paka: { d: Paka.day, n: Paka.n, j: Paka.job }, wyz: Chal.pack(), pol: { ...Cop.pol }, epet: Epet.pack() }; },
+  fresh() { return { uid: '', nick: '', best: 0, kasa: 0, st: {}, waha: null, paka: null, wyz: null, pol: {}, epet: {} }; },
   put(d) {
-    d = d || {}; store('uid', d.uid || ''); Top.setUid(); store('best', score.best = clamp(Math.round(+d.best) || 0, 0, Top.MAX)); store('misje', { kasa: d.kasa, st: d.st }); store('waha' + Top.SUF, d.waha || {}); store('paka' + Top.SUF, d.paka || {}); store('wyz' + Top.SUF, d.wyz || {}); Story.load(); store('poziom' + Top.SUF, d.poz || {}); Lvl.load(); store('garaz' + Top.SUF, d.gar || {}); Gar.load(!!d.uid); Fuel.load(); Paka.load(); Chal.load(); Fuel.hud();
+    d = d || {}; store('uid', d.uid || ''); Top.setUid(); store('best', score.best = clamp(Math.round(+d.best) || 0, 0, Top.MAX)); store('misje', { kasa: d.kasa, st: d.st }); store('waha' + Top.SUF, d.waha || {}); store('paka' + Top.SUF, d.paka || {}); store('wyz' + Top.SUF, d.wyz || {}); Story.load(); store('poziom' + Top.SUF, d.poz || {}); Lvl.load(); store('garaz' + Top.SUF, d.gar || {}); Gar.load(!!d.uid); Fuel.load(); Paka.load(); Chal.load(); Fuel.hud(); if (d.epet) Epet.set(d.epet); if (d.pol) Cop.setPol(d.pol); /* konto sprzed v55 nie zna mandatów: zostają te z urządzenia */
     store('szafa' + Top.SUF, d.szafa || {}); Szafa.load(); if (d.look) { const o = JSON.stringify(Look.pack()); Look.set(d.look); Szafa.fit(); if (o !== JSON.stringify(Look.pack())) Foot.done(); } else Foot.done(); Szafa.draw();
     const n = clean(d.nick || '', 16); if (n !== cfg.nick) { cfg.nick = n; $('in-nick').value = n; save(); rebuild(); if (Net.live) Net.send({ t: 'cfg', c: pubCfg() }); } if (score.best) Top.mine(score.best); Rich.mine(Story.cash);
   },
   // to samo konto na dwóch urządzeniach: kasa z serwera plus to, co wpadło albo ubyło tutaj od ostatniego zapisu
   mix(b, m, s) {
     const pick = k => JSON.stringify(m[k]) !== JSON.stringify(b[k]) ? m[k] : s[k], st = { ...s.st }; for (const k in m.st) st[k] = Math.max(st[k] | 0, m.st[k] | 0); const p = { ...pick('paka') }; if (s.paka && b.paka && m.paka && m.paka.d === s.paka.d) p.n = b.paka.d === m.paka.d ? s.paka.n + m.paka.n - b.paka.n : s.paka.n + m.paka.n;
-    return { uid: s.uid, nick: pick('nick'), look: pick('look'), szafa: Szafa.mix(b.szafa, m.szafa, s.szafa), poz: Lvl.mix(b.poz, m.poz, s.poz), gar: Gar.mix(b.gar, m.gar, s.gar), best: Math.max(s.best || 0, m.best), kasa: r2((s.kasa || 0) + m.kasa - (b.kasa || 0)), st, waha: { ...pick('waha'), u: s.waha?.u || m.waha.u ? 1 : 0 }, paka: p, wyz: this.mixWyz(b, m, s) };
+    return { uid: s.uid, nick: pick('nick'), look: pick('look'), szafa: Szafa.mix(b.szafa, m.szafa, s.szafa), poz: Lvl.mix(b.poz, m.poz, s.poz), gar: Gar.mix(b.gar, m.gar, s.gar), best: Math.max(s.best || 0, m.best), kasa: r2((s.kasa || 0) + m.kasa - (b.kasa || 0)), st, waha: { ...pick('waha'), u: s.waha?.u || m.waha.u ? 1 : 0 }, paka: p, wyz: this.mixWyz(b, m, s), pol: Cop.mix(b.pol, m.pol, s.pol), epet: Epet.mix(b.epet, m.epet, s.epet) };
   },
   // wyzwania dwóch urządzeń tego samego dnia: większy postęp i zrobione, jeśli gdziekolwiek zrobione
   mixWyz(b, m, s) { const t = Chal.today(), M = Chal.clean(m.wyz), S = Chal.clean(s.wyz); return M.d !== t ? S : S.d !== t ? M : { d: t, p: M.p.map((v, i) => Math.max(v, S.p[i])), g: M.g.map((v, i) => v || S.g[i]) }; },
@@ -64,7 +64,7 @@ const Konto = {
   },
   async leave() {
     if (this.busy) return 'Chwila, trwa zapis. Spróbuj jeszcze raz.'; if (this.tok) { bankDrift(); await this.push(); if (this.dirty) return 'Nie mogę zapisać wyników na koncie, więc nie wylogowuję. Sprawdź internet.'; this.ask({ op: 'wyloguj', tok: this.tok }).catch(() => { }); }
-    this.mail = this.tok = ''; this.admin = Admin.open = false; this.base = this.sent = null; this.rev = 0; this.lost = this.form = false; store('konto', null); this.put(store('gosc') || this.fresh()); store('gosc', null); this.draw(); return '';
+    this.mail = this.tok = ''; this.admin = Admin.open = false; this.base = this.sent = null; this.rev = 0; this.lost = this.form = false; store('konto', null); this.put({ ...this.fresh(), ...store('gosc') }); store('gosc', null); this.draw(); return '';
   },
   // ---------- menu
   draw() {
