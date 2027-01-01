@@ -1,7 +1,7 @@
 // TRASY REKORDÓW: ślad driftu, którym gracz pobił swój rekord. Lista krąży tak jak Topka: publiczne serwery pamiętają ją i dają nowym graczom,
 // więc nie potrzebuje kont. Rekordy sprzed tej wersji nie mają śladu. Podgląd na dużej mapie: wybór gracza rysuje jego drift
 const Trasa = Object.assign(Object.create(Top), {
-  NAME: 'trasy', WAIT: 400, N: 10, PTS: 56, B: [], step: 6, sel: '',
+  NAME: 'trasy-s2', WAIT: 400, N: 10, PTS: 56, B: [], step: 6, sel: '',
   // ---------- zapis w trakcie driftu: punkt co kilka metrów; gdy robi się ich za dużo, zostaje co drugi, a odstęp rośnie dwa razy
   tick() {
     if (!score.cur) { if (this.B.length) this.B = []; this.step = 6; return; } const B = this.B, l = B[B.length - 1]; if (l && Math.hypot(me.x - l[0], me.z - l[1]) < this.step) return;

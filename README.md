@@ -40,6 +40,7 @@ node tests/karta.mjs          # odebrana karta graficzna: komunikat, powrót w t
 node tests/wika.mjs           # misja „Kot Szurki”: teksty, wyścig, przegrana, wygrana, wypłata (też z: touch)
 node tests/logi.mjs            # raporty techniczne urządzeń: co wysyłają, czego nie, wyłącznik (też z: touch)
 node tests/slady.mjs           # gdzie, o której i co robią gracze: kwadraty mapy, godziny, liczniki, limit, wyłącznik (też z: touch)
+node tests/sezon.mjs           # nowy sezon: stary postęp zeruje się raz na urządzeniu i na koncie, nic starego nie wraca (też z: touch)
 node tests/klatki.mjs          # telefon: automat trzymający 60 klatek, na udawanych pomiarach
 node tests/ladowanie.mjs       # ładowanie z procentami, lżejsze pliki na telefon (też z: touch)
 node tools/telefon.mjs         # buduje vendor/tel-*.js; uruchom po zmianie plików w vendor/

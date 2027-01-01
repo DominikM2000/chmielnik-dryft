@@ -3,7 +3,7 @@
 const Konto = {
   // adres serwera; pusty = menu nie wspomina o kontach. Lokalnie i w testach adres z gruz.api
   URL: 'https://chmielnik-konta.chmielnik-dryft.workers.dev', API: '', mail: '', tok: '', rev: 0, base: null, sent: null, busy: false, form: false, admin: false,
-  KOM: { zajete: 'Na ten e-mail jest już konto. Zaloguj się albo wpisz inny.', haslo: 'Zły e-mail albo hasło.', mail: 'E-mail musi mieć małpę, np. 1@test.pl.', limit: 'Za dużo prób. Spróbuj za 15 minut.', siec: 'Nie ma połączenia z serwerem kont. Spróbuj za chwilę.', sesja: 'Zaloguj się jeszcze raz.' },
+  KOM: { zajete: 'Na ten e-mail jest już konto. Zaloguj się albo wpisz inny.', haslo: 'Zły e-mail albo hasło.', mail: 'E-mail musi mieć małpę, np. 1@test.pl.', limit: 'Za dużo prób. Spróbuj za 15 minut.', siec: 'Nie ma połączenia z serwerem kont. Spróbuj za chwilę.', sesja: 'Zaloguj się jeszcze raz.', wersja: 'Wyszła nowa wersja gry. Odśwież stronę.' },
   init() {
     if (!(this.API = Top.SUF ? store('api') || '' : this.URL)) return; const s = store('konto') || {}; if (typeof s.mail === 'string') Object.assign(this, { mail: s.mail, tok: s.tok || '', rev: s.rev | 0, base: s.base || null, sent: s.sent || null, admin: s.admin === true });
     const b = this.box = document.createElement('div'); b.id = 'konto'; $('side').querySelector('h1').after(b); this.draw(); if (this.tok) this.pull();
@@ -11,8 +11,8 @@ const Konto = {
   },
   keep() { store('konto', { mail: this.mail, tok: this.tok, rev: this.rev, base: this.base, sent: this.sent, admin: this.admin }); },
   // ---------- postęp gracza
-  now() { return { uid: Top.uid, nick: cfg.nick || '', look: Look.pack(), szafa: Szafa.pack(), poz: Lvl.pack(), gar: Gar.pack(), best: score.best, kasa: Story.cash, st: { ...Story.st }, waha: { f: Math.round(Fuel.f * 1000) / 1000, u: Fuel.used }, paka: { d: Paka.day, n: Paka.n, j: Paka.job }, wyz: Chal.pack(), pol: { ...Cop.pol }, epet: Epet.pack() }; },
-  fresh() { return { uid: '', nick: '', best: 0, kasa: 0, st: {}, waha: null, paka: null, wyz: null, pol: {}, epet: {} }; },
+  now() { return { sez: Sezon.N, uid: Top.uid, nick: cfg.nick || '', look: Look.pack(), szafa: Szafa.pack(), poz: Lvl.pack(), gar: Gar.pack(), best: score.best, kasa: Story.cash, st: { ...Story.st }, waha: { f: Math.round(Fuel.f * 1000) / 1000, u: Fuel.used }, paka: { d: Paka.day, n: Paka.n, j: Paka.job }, wyz: Chal.pack(), pol: { ...Cop.pol }, epet: Epet.pack() }; },
+  fresh() { return { sez: Sezon.N, uid: '', nick: '', best: 0, kasa: 0, st: {}, waha: null, paka: null, wyz: null, pol: {}, epet: {} }; },
   put(d) {
     d = d || {}; store('uid', d.uid || ''); Top.setUid(); store('best', score.best = clamp(Math.round(+d.best) || 0, 0, Top.MAX)); store('misje', { kasa: d.kasa, st: d.st }); store('waha' + Top.SUF, d.waha || {}); store('paka' + Top.SUF, d.paka || {}); store('wyz' + Top.SUF, d.wyz || {}); Story.load(); store('poziom' + Top.SUF, d.poz || {}); Lvl.load(); store('garaz' + Top.SUF, d.gar || {}); Gar.load(!!d.uid); Fuel.load(); Paka.load(); Chal.load(); Fuel.hud(); if (d.epet) Epet.set(d.epet); if (d.pol) Cop.setPol(d.pol); /* konto sprzed v55 nie zna mandatów: zostają te z urządzenia */
     store('szafa' + Top.SUF, d.szafa || {}); Szafa.load(d.look || null); if (d.look) { const o = JSON.stringify(Look.pack()); Look.set(d.look); Szafa.fit(); if (o !== JSON.stringify(Look.pack())) Foot.done(); } else Foot.done(); Szafa.draw();
@@ -27,7 +27,7 @@ const Konto = {
   mixWyz(b, m, s) { const t = Chal.today(), M = Chal.clean(m.wyz), S = Chal.clean(s.wyz); return M.d !== t ? S : S.d !== t ? M : { d: t, p: M.p.map((v, i) => Math.max(v, S.p[i])), g: M.g.map((v, i) => v || S.g[i]) }; },
   // stan z serwera po przerwie albo konflikcie
   meet(s) {
-    if (this.sent && s.pid === this.sent.pid) this.base = this.sent.data; // mój poprzedni zapis doszedł, tylko odpowiedź zginęła
+    s = { ...s, data: Sezon.data(s.data) }; if (this.sent && s.pid === this.sent.pid) this.base = this.sent.data; // mój poprzedni zapis doszedł, tylko odpowiedź zginęła
     else if (s.rev !== this.rev) { const d = this.base ? this.mix(this.base, this.now(), s.data) : s.data; this.put(d); this.base = s.data; }
     this.rev = s.rev; this.sent = null; if ('admin' in s) this.admin = s.admin === true; this.keep();
   },
@@ -58,7 +58,7 @@ const Konto = {
     this.busy = true; try {
       const key = await this.key(mail, pass), pid = this.pid(), data = this.now(), o = await this.ask(op === 'nowe' ? { op, mail, key, data, pid } : { op, mail, key }), back = this.mail === mail && this.base;
       if (op === 'nowe') { store('gosc', null); this.base = data; this.rev = o.rev; this.sent = null; } // postęp gościa przechodzi na nowe konto
-      else if (back) { this.tok = o.tok; this.meet(o); } else { if (!this.mail) store('gosc', data); this.put(o.data); this.base = o.data; this.rev = o.rev; this.sent = null; }
+      else if (back) { this.tok = o.tok; this.meet(o); } else { if (!this.mail) store('gosc', data); this.put(o.data = Sezon.data(o.data)); this.base = o.data; this.rev = o.rev; this.sent = null; }
       this.mail = mail; this.tok = o.tok; this.admin = o.admin === true; this.lost = this.form = false; this.keep(); Szafa.draw(); return '';
     } catch (e) { return this.KOM[e.code] || 'Serwer kont ma problem. Spróbuj za chwilę.'; } finally { this.busy = false; this.draw(); }
   },

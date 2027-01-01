@@ -32,7 +32,7 @@ const Mq = {
 // a przy spotkaniu listy się scalają, więc wynik zostaje po wyjściu gracza. Bez kont: to zabawa, nie zabezpieczony ranking
 const Top = {
   // ?test: automatyczne testy; gra otwarta z dysku ma własną listę, żeby próby nie mieszały w prawdziwej
-  SUF: /[?&]test\b/.test(location.search) ? '-test' : location.protocol === 'file:' || /^(localhost|127\.|192\.168\.)/.test(location.hostname) ? '-lokal' : '', NAME: 'top', TITLE: 'Top 3 pkt za drift', MAX: 1e7, WAIT: 50, UNIT: '', get TOPIC() { return 'chmielnik-dryft/g10/' + this.NAME + this.SUF; }, L: [], uid: '',
+  SUF: /[?&]test\b/.test(location.search) ? '-test' : location.protocol === 'file:' || /^(localhost|127\.|192\.168\.)/.test(location.hostname) ? '-lokal' : '', NAME: 'top-s2', TITLE: 'Top 3 pkt za drift', MAX: 1e7, WAIT: 50, UNIT: '', get TOPIC() { return 'chmielnik-dryft/g10/' + this.NAME + this.SUF; }, L: [], uid: '',
   setUid() { this.uid = store('uid') || ''; if (!/^[a-z0-9]{10}$/.test(this.uid)) store('uid', this.uid = Array.from(crypto.getRandomValues(new Uint8Array(10)), v => (v % 36).toString(36)).join('')); },
   init() { this.setUid(); this.L = []; this.merge(store(this.NAME + this.SUF)); if (this.my > 0) this.mine(this.my); }, get my() { return score.best; },
   // ten sam nick na telefonie i komputerze to jedna osoba: zostaje lepszy wynik
@@ -56,7 +56,7 @@ const Top = {
 };
 // ranking gotówki pokazuje stan bieżący, bo kasę się też wydaje: wpis ma datę i wygrywa nowszy, a nie wyższy. Ten sam nick na dwóch urządzeniach: też nowszy
 const Rich = Object.assign(Object.create(Top), {
-  NAME: 'kasa2', TITLE: 'Top 3 gotówki', MAX: 1e9, WAIT: 5000, UNIT: ' zł', N: 40,
+  NAME: 'kasa-s2', TITLE: 'Top 3 gotówki', MAX: 1e9, WAIT: 5000, UNIT: ' zł', N: 40,
   init() { this.L = []; this.merge(store(this.NAME + this.SUF)); const c = Math.round(Story.cash), e = this.L.find(q => q[0] === Top.uid); if (e ? e[2] !== c : c) this.mine(c); },
   merge(a) {
     if (!Array.isArray(a)) return false; const M = new Map(this.L.map(e => [e[0], e])), old = JSON.stringify(this.L), max = Date.now() + 6e5;
@@ -66,9 +66,7 @@ const Rich = Object.assign(Object.create(Top), {
   one(l) { const S = new Set(); return l.sort((p, q) => (q[3] || 0) - (p[3] || 0) || q[2] - p[2] || (p[0] < q[0] ? -1 : 1)).filter(e => { const k = this.key(e[1]); return !S.has(k) && S.add(k); }).slice(0, this.N).sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1)); },
   mine(s) { if (this.merge([[Top.uid, cfg.nick || 'Gracz', Math.round(s), Date.now()]])) this.later(this.WAIT); }, me(e) { return e[0] === Top.uid || !!cfg.nick && this.key(e[1]) === this.key(cfg.nick); }
 }); Object.defineProperty(Rich, 'my', { get: () => Math.round(Story.cash) });
-// lista z wersji 44 i 45 (bez dat): tylko do odczytu, żeby nikt nie zniknął z rankingu
-const RichOld = { get TOPIC() { return 'chmielnik-dryft/g10/kasa' + Top.SUF; }, init() { }, later() { }, got(s) { let a; try { a = JSON.parse(s); } catch { return; } if (Array.isArray(a) && Rich.merge(a.map(e => Array.isArray(e) ? e.slice(0, 3) : e))) Rich.later(Rich.WAIT); } };
-const RANKS = [Top, Rich, RichOld];
+const RANKS = [Top, Rich];
 const Net = {
   id: null, live: false, code: '', on: {}, peers: new Map(), srv: [], t0: 0, seen: new Set(), PUB: 'SERWER', MAX: 12,
   URL: ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'], PRE: 'chmielnik-dryft/g10/', FAST: { s: 1, pg: 1, po: 1, vc: 1, cp: 1 },

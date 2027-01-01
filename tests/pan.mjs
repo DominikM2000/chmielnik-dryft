@@ -1,7 +1,7 @@
 // WKURW PANA B.: borrowed BMW, 60 s run, anger, daily ranking, title and prizes. Usage: node tests/pan.mjs [touch]
 import { api } from '../server/dev.mjs'; import { client, serve, sleep } from './lib.mjs';
 const touch = process.argv.includes('touch'), P = await api(), site = await serve(); let bad = 0; const ok = (c, t) => { console.log((c ? 'PASS ' : 'FAIL ') + t); if (!c) bad++; }, lim = setTimeout(() => { console.log('FAIL time limit'); process.exit(1); }, 90000);
-const org = new URL(site.url).origin, post = b => fetch(P.url, { method: 'POST', headers: { Origin: org }, body: JSON.stringify(b) }).then(async r => ({ s: r.status, ...await r.json() })), acc = async (mail, data = {}) => (await post({ op: 'nowe', mail, key: 'e'.repeat(64), data, pid: '1' })).tok, rows = () => P.db.prepare('SELECT * FROM pan ORDER BY dzien, pkt DESC').all();
+const org = new URL(site.url).origin, post = b => fetch(P.url, { method: 'POST', headers: { Origin: org }, body: JSON.stringify(b) }).then(async r => ({ s: r.status, ...await r.json() })), acc = async (mail, data = {}) => (await post({ op: 'nowe', mail, key: 'e'.repeat(64), data: { sez: 2, ...data }, pid: '1' })).tok, rows = () => P.db.prepare('SELECT * FROM pan ORDER BY dzien, pkt DESC').all();
 const A = await client(site.url, { touch, init: `localStorage.setItem('gruz.api',${JSON.stringify(JSON.stringify(P.url))})` }), run = c => A.run(c), until = async (c, ms = 9000) => { for (let i = 0; i < ms / 150; i++) { if (await run('return !!(' + c + ')')) return true; await sleep(150); } return false; };
 try {
   // ---------- server
