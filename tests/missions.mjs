@@ -22,7 +22,7 @@ try {
   // earnings: 100 points = 1 zl, at most 500 zl per drift, 500 zl per escape, nothing for a lost drift; fines take money, below zero if needed
   await A.run('Chal.pick=()=>[]');
   const gain = code => A.run(`const c=Story.cash;${code};return Story.cash-c`);
-  ok(await gain('score.cur=2250;bankDrift()') === 22 && await gain('score.cur=99;bankDrift()') === 0 && await gain('score.cur=9e5;bankDrift()') === 500, 'drift pays 1 zl per 100 points, capped at 500');
+  ok(await gain('score.cur=2250;bankDrift()') === 45 && await gain('score.cur=49;bankDrift()') === 0 && await gain('score.cur=70000;bankDrift()') === 1100 && await gain('score.cur=9e6;bankDrift()') === 5000, 'drift pays 1 zl per 50 points, above 50 000 points 1 per 200, capped at 5000');
   ok(await gain('score.cur=5000;score.hold=1.4;breakDrift()') === 0, 'lost drift pays nothing');
   ok(await gain('const u=Cop.units[0];Cop.start(u,"x");Cop.flee(u,"x");Cop.gone(u,u.own);Cop.free(u)') === 500 && await A.run('return $("toast").textContent.startsWith("+500 zł. Policja zgubiona")'), 'escaping the police pays 500');
   ok(await gain('const u=Cop.units[0];Cop.start(u,"x");Cop.leave(u);Cop.free(u);Cop.fine(Cop.CAUGHT,"x")') === -1500, 'no escape, no pay; being caught costs 1500'); ok(await A.run('return store("misje").kasa===Story.cash'), 'earnings are saved at once');

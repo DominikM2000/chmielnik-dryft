@@ -8,7 +8,7 @@ const skip = async () => { await sleep(60); await run('Story.skip()'); await rea
 // answers are ignored for the first 0.35 s of game time, which runs slower on a busy computer
 const ready = async () => { await sleep(60); await until('!Story.cut||!Story.cut.b.ask||Story.cut.t>.36'); };
 try {
-  await run('UI.play();ghost=0;camMode=1;Cop.start=()=>{};Fuel.f=60'); await sleep(400);
+  await run('Chal.pick=()=>[];UI.play();ghost=0;camMode=1;Cop.start=()=>{};Fuel.f=60'); await sleep(400);
   const H = await run('const B=World.B.map(b=>Paka.house(b)).filter(Boolean),s=new Set();for(let i=0;i<300;i++){const h=Paka.draw();s.add(h.n)}return [B.length,[...s].length,B.every(h=>!World.inBld(h.x,h.z,1)&&World.info(h.x,h.z).dRoad<0.1&&Gps.route(...Paka.spot,h.x,h.z).length>1)]'); ok(H[0] > 300 && H[1] === 5 && H[2], 'random houses: ' + H[0] + ' valid, all 5 villages, every one reachable by road');
   ok(await pawel(), 'stopping in the ring starts the scene'); await skip(); ok(await run('return Story.cut.b.ask.map(a=>a[0]).join("|")==="Co trzeba zrobić|Nie, trochę się cykam"&&/Wssit, ej młodzieży, chcesz zarobić/.test(Story.cut.b.say)'), 'first question');
   await run('Story.pick(1)'); ok(await run('return /nie robota dla kondomów/.test(Story.cut.b.say)&&Paka.A.pawel.knife.visible'), 'refusal: knife and the line'); await run('Story.step()'); await sleep(900); ok(await run('return Paka.tag.visible&&!Paka.A.pawel.knife.visible&&Paka.tag.position.y>Paka.A.pawel.g.position.y+1.8'), 'refusal: finger with the nick above'); await skip(); ok(await run('return !Story.cut&&!Paka.job&&Paka.left()===2&&Story.cash===0'), 'refusing costs nothing and does not use up the day');
