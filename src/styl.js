@@ -1,5 +1,5 @@
 // TRIKI W DRIFCIE: przerzutka, bączek, obrót 180, piruet, głęboki kąt, długi łuk i przejazd na styk.
-// Z domyślną pomocą w kontrze auto dochodzi do ok. 55 stopni, więc obrót i piruet są dla tych, którzy ją wyłączą; reszta jest dla każdego. Każdy daje punkty od razu i podnosi mnożnik.
+// Pomoc jest jednakowa dla wszystkich (POMOC w physics.js): z kontrą auto trzyma bok, a gaz bez kontry kończy się obrotem. Bączek wychodzi przy ok. 45 stopniach. Każdy daje punkty od razu i podnosi mnożnik.
 // Sam czas dociąga mnożnik do BASE, wyżej (do MAX) idzie tylko trikami. Ten sam trik w kółko daje coraz mniej, mieszanie daje więcej
 const Styl = {
   BASE: 5, MAX: 10, FRESH: [1, .6, .3, .12, .05], MEM: 4, MIX: .25,

@@ -15,7 +15,7 @@ const Logi = {
   // co działo się tuż przed przycięciem; js = ile ms zajął w tej klatce kod gry (mało = zatrzymał ją telefon albo karta graficzna, nie nasz kod)
   js: 0, M: [], mark(k) { this.M = [...this.M.filter(m => m[0] !== k), [k, performance.now()]].slice(-3); }, why() { const t = performance.now(); return this.M.filter(m => t - m[1] < 1500).map(m => m[0]).join('+'); },
   // dokładne ustawienia jazdy i obrazu oraz ulepszenia auta; X = zmiany w trakcie gry [sekunda, co, było, jest], ostatnie 12. Bez treści tablicy rejestracyjnej
-  US: ['car', 'eng', 'tyre', 'diff', 'angle', 'assist', 'abs', 'roll', 'help', 'auto', 'autoCl', 'tst', 'gruz', 'rims', 'paint', 'q', 'fl', 'qm', 'qn', 'vol', 'vc', 'vv', 'surf', 'time', 'snow'], X: [], us: null,
+  US: ['car', 'eng', 'tyre', 'diff', 'angle', 'abs', 'roll', 'auto', 'autoCl', 'tst', 'gruz', 'rims', 'paint', 'q', 'fl', 'qm', 'qn', 'vol', 'vc', 'vv', 'surf', 'time', 'snow'], X: [], us: null,
   set() { const o = {}; for (const k of this.US) { const v = cfg[k]; if (v !== undefined) o[k] = v === true ? 1 : v === false ? 0 : typeof v === 'number' ? Math.round(v * 100) / 100 : String(v).slice(0, 12); } const u = Gar.c[cfg.car]?.u; if (u) o.ulepszenia = [...u].join(''); o.kamera = camMode; return o; },
   ust() { const n = this.set(), b = this.us; if (b) for (const k of new Set([...Object.keys(b), ...Object.keys(n)])) if (b[k] !== n[k]) this.X.push([Math.round(this.sec), k, b[k] ?? '', n[k] ?? '']); if (this.X.length > 12) this.X.splice(0, this.X.length - 12); return this.us = n; },
   // klawisze inne niż domyślne
