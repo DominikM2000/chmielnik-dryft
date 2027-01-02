@@ -91,7 +91,7 @@ const Net = {
   got(s) {
     let d; try { d = JSON.parse(s); } catch { return; } if (!this.live || !d || typeof d !== 'object' || typeof d.from !== 'string' || !/^[a-z2-7]{8}$/.test(d.from) || d.from === this.id) return; const now = performance.now(); let p = this.peers.get(d.from);
     if (d.t === 'bye') { if (p && (!d.w || now - p.seen > 1200)) { this.peers.delete(d.from); this.on.bye(d); } return; }
-    if (!p) { if (this.peers.size > 40) return; this.peers.set(d.from, p = { seen: now, born: now, q: 60 }); NetLog.add('peer', d.from + ' ' + d.t); } p.q = Math.min(60, p.q + (now - p.seen) * .045); if (p.q < 1) return; p.q--; p.seen = now; if (d.t === 'cfg' && Number.isFinite(d.a)) p.born = Math.min(now, now - d.a * 1000);
+    if (!p) { if (this.peers.size > 40) return; this.peers.set(d.from, p = { seen: now, born: now, q: 60 }); NetLog.add('peer', d.from + ' ' + d.t); } p.q = Math.min(60, p.q + (now - p.seen) * .07); if (p.q < 1) return; p.q--; p.seen = now; if (d.t === 'cfg' && Number.isFinite(d.a)) p.born = Math.min(now, now - d.a * 1000);
     if (d.sv > 0 && d.sv < 4) p.sv = d.sv | 0; if (d.n) { const k = d.from + d.n; if (this.seen.has(k)) return; this.seen.add(k); if (this.seen.size > 1500) this.seen.delete(this.seen.values().next().value); } const f = this.on[d.t]; if (f) f(d);
   },
   // co sekundę: kto zamilkł, ten wypada. Gdy to nasza gra się przycięła, wiadomości czekają w kolejce, więc ten czas się nie liczy
