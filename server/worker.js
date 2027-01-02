@@ -62,7 +62,12 @@ const OPS = {
   },
   // Jedno konto gra w jednym miejscu: wjazd do gry (start) zabiera jazdę poprzedniemu urządzeniu, a ono dowiaduje się o tym przy najbliższym zgłoszeniu
   async gram(db, q, ip, now) {
-    const u = await player(db, q, ip, now), r = await db.prepare("UPDATE konta SET gra = ?1 WHERE mail = ?2 AND (?3 = 1 OR gra = '' OR gra = ?1) RETURNING gra").bind(q.dev, u.mail, q.start === true ? 1 : 0).first(); if (!r) throw new Err('naraz', 409); return {};
+    const u = await player(db, q, ip, now), r = await db.prepare("UPDATE konta SET gra = ?1, grat = ?4, gdzie = ?5 WHERE mail = ?2 AND (?3 = 1 OR gra = '' OR gra = ?1) RETURNING gra").bind(q.dev, u.mail, q.start === true ? 1 : 0, now, ['online', 'solo', 'pokoj'].includes(q.gdzie) ? q.gdzie : '').first(); if (!r) throw new Err('naraz', 409); return {};
+  },
+  // kto teraz gra (zgłoszenie z ostatnich 30 s), bez pytającego. Same nicki, tylko dla zaakceptowanych kont
+  async graja(db, q, ip, now) {
+    const u = await who(db, q.tok, now); if (!u.ok) throw new Err('czeka', 403, { czeka: 'konto' });
+    return { L: (await db.prepare("SELECT COALESCE(json_extract(data, '$.nick'), '') AS nick, gdzie FROM konta WHERE grat > ?1 AND mail <> ?2 AND ok = 1 ORDER BY nick LIMIT 30").bind(now - 3e4, u.mail).all()).results.map(r => [r.nick, r.gdzie]) };
   },
   // akceptacja przez admina: lista czekających kont i urządzeń oraz konta, na których ktoś grał naraz z dwóch sieci
   async lista(db, q, ip, now) {

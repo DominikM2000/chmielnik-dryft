@@ -26,11 +26,17 @@ const Chal = {
   save() { store('wyz' + Top.SUF, this.pack()); },
   // nowy dzień: świeży zestaw i zerowy postęp
   roll() { const t = this.today(); if (this.day !== t) { this.day = t; this.p = [0, 0, 0]; this.g = [false, false, false]; this.save(); } },
-  init() { this.load(); },
+  init() { this.load(); const b = this.box = document.createElement('div'); b.id = 'wyh'; b.hidden = true; (TOUCH ? $('hud') : $('purse')).append(b); },
+  // postęp podczas jazdy: na komputerze niezrobione wyzwania, na telefonie jedno, to ostatnio ruszone albo najbliższe końca. Trwający drift liczy się na żywo
+  hud() {
+    const b = this.box, cur = Math.round(score.cur), L = this.cur().map((c, i) => ({ i, t: c.def.t(c.goal), v: Math.min(1, (c.k === 'drift1' ? Math.max(this.p[i], cur) : c.k === 'driftsum' ? this.p[i] + cur : this.p[i]) / c.goal) })).filter(q => !this.g[q.i]), off = !L.length || !!Pan.run || !!Duel.run || TOUCH && !$('porad')?.hidden; if (b.hidden !== off) b.hidden = off; if (off) return;
+    const one = L.find(q => q.i === this.hot) || L.reduce((a, q) => q.v > a.v ? q : a), S = (TOUCH ? [one] : L).map(q => [q.t, Math.floor(q.v * 100)]), k = JSON.stringify(S); if (k === this.hk) return; this.hk = k;
+    b.replaceChildren(...S.map(([t, v]) => { const d = document.createElement('div'); for (const [n, x] of [['span', t], ['em', v + '%'], ['i', '']]) { const e = document.createElement(n); e.textContent = x; d.append(e); } const u = document.createElement('u'); u.style.transform = `scaleX(${v / 100})`; d.lastChild.append(u); return d; }));
+  },
   // zdarzenie z gry; max-zadania biorą najlepszy wynik, reszta sumuje
   hit(k, n) {
     if (this.busy || !(n > 0)) return; this.roll(); const C = this.cur(); let any = false;
-    C.forEach((c, i) => { if (c.k !== k || this.g[i]) return; this.p[i] = c.def.max ? Math.max(this.p[i], n) : this.p[i] + n; if (this.p[i] >= c.goal) this.done(i, c); any = true; });
+    C.forEach((c, i) => { if (c.k !== k || this.g[i]) return; this.p[i] = c.def.max ? Math.max(this.p[i], n) : this.p[i] + n; if (k !== 'km') this.hot = i; /* kilometry rosną same, więc nie zasłaniają reszty */ if (this.p[i] >= c.goal) this.done(i, c); any = true; });
     if (any) { this.save(); this.draw(); }
   },
   done(i, c) {
@@ -38,6 +44,7 @@ const Chal = {
     UI.toast(`Wyzwanie zrobione: ${c.def.t(c.goal)}. +${zl(k)} i ${x} XP.`, 6000); if (this.g.every(Boolean)) setTimeout(() => UI.toast('Wszystkie dzisiejsze wyzwania zrobione! Nowe po północy.', 6000), 1500);
   },
   tick(dt) {
+    if (playing && (this.ha = (this.ha || 0) + dt) > .5) { this.ha = 0; this.hud(); }
     if ((this.at += dt) > 20) { this.at = 0; this.roll(); } // pilnuje północy nawet, gdy gra stoi włączona
     if (playing && !Story.cut && !Foot.on && !me.dead && me.speed > 2) { this.km += me.speed * dt / 1000; if (this.km >= .5) /* rzadko, bo każda zmiana postępu zapisuje konto */ { this.hit('km', this.km); this.km = 0; } }
   },
